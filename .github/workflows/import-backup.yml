@@ -1,0 +1,29 @@
+name: Import project backup
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    if: contains(github.event.head_commit.message, '[import-backup]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download backup archive
+        run: curl -fsSL 'https://aka.doubaocdn.com/s/1VwQLhhWx0' -o /tmp/backup.tar.gz
+      - name: Extract into repository
+        run: |
+          mkdir -p /tmp/backup
+          tar -xzf /tmp/backup.tar.gz -C /tmp/backup
+          cp -a /tmp/backup/. .
+      - name: Commit imported files
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'chore: import native app code and offline question bank'
+          git push
