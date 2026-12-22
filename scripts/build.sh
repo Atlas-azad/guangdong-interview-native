@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 原生 Android 构建脚本（Android SDK command-line tools）
+# 无 Gradle 依赖的原生 Android 构建脚本（Android SDK command-line tools）
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SDK="${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}"
@@ -9,7 +9,7 @@ JDK="${JAVA_HOME:-$HOME/jdk}"
 export JAVA_HOME="$JDK"
 export PATH="$JAVA_HOME/bin:$PATH"
 
-OUT="${OUT_APK:-$ROOT/build/guangdong-interview-v2.1.0.apk}"
+OUT="${OUT_APK:-$ROOT/build/guangdong-interview-v2.2.0.apk}"
 B="$ROOT/build"
 rm -rf "$B/gen" "$B/classes" "$B/dex" "$B/unsigned.apk" "$B/aligned.apk" "$B/classes.txt" "$B/sources.txt"
 mkdir -p "$B/gen" "$B/classes" "$B/dex"

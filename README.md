@@ -9,11 +9,15 @@
 ## 功能
 
 - 内置 1609 道结构化面试真题及四段式解析：审题分析、答题思路、参考答案、亮点与易失分点
-- 首页练习、题库搜索、考试类型与题型筛选、题目详情
-- 单题练习、3 题 / 5 题随机模考、麦克风录音
-- 本地 9 维度规则评分，无需联网
-- 可选 AI 评分与语音转写，支持 OpenAI 兼容接口
-- 本地 SQLite 保存练习记录与评分报告
+- 首页：地区切换、考试类型筛选、3 题组卷、题型分类、学习数据条与题目列表
+- 题库：考试类型标签、地区 / 题型 / 年份筛选与关键词搜索
+- 真题搜索：按题干、材料或句子检索全部题库，按相关度排序并高亮匹配片段
+- 广东真题：按年份查看广东历年真题，考试类型筛选
+- 题目详情：材料、参考要点、四段式解析与 9 维度评分标准
+- 单题练习与整套 3 题模拟，麦克风录音、AI 转写（可选联网）
+- 本地 9 维度规则评分，无需联网；评分报告包含维度明细、要点覆盖、失分定位与改进建议
+- 记录：练习场次、平均分、最高分、单题 / 整套模拟筛选与历史复盘
+- 我的：学习数据、最近练习、备考指南、关于应用、隐私政策与本地记录管理
 - 首次启动隐私确认，应用内提供完整隐私说明
 - Android Keystore AES-GCM 加密保存 API Key
 
@@ -35,12 +39,17 @@ app/src/main/
 │   └── privacy_policy.txt      # 应用内隐私说明
 ├── java/com/guangdong/interview/
 │   ├── MainActivity.java       # 练习、题库、模考、记录、我的
+│   ├── SearchActivity.java     # 真题全文搜索与高亮
+│   ├── GuangdongActivity.java  # 广东历年真题（按年份）
+│   ├── ProfileActivity.java    # 个人资料与学习数据
+│   ├── GuideActivity.java      # 备考指南与评分标准
+│   ├── AboutActivity.java      # 关于应用
 │   ├── QuestionDetailActivity.java
 │   ├── AnswerActivity.java     # 计时、录音、转写、提交评分
 │   ├── ReportActivity.java     # 评分报告
-│   ├── SettingsActivity.java   # AI 配置
+│   ├── SettingsActivity.java   # 模型与 AI 配置
 │   ├── PrivacyActivity.java
-│   ├── DataStore.java          # 题库加载与 SQLite 记录
+│   ├── DataStore.java          # 题库加载、筛选搜索与 SQLite 记录
 │   ├── Evaluator.java          # 本地规则评分与 AI 评分解析
 │   ├── AiClient.java           # OpenAI 兼容接口
 │   ├── Recorder.java           # 16 kHz WAV 录音
@@ -86,3 +95,5 @@ bash scripts/build.sh
 ## 说明
 
 题目与参考解析用于学习备考，不代表任何考试机构或招录单位的立场；AI 评分结果仅供参考。
+
+当前版本：2.2.0（versionCode 5）。
