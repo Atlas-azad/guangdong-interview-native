@@ -1,0 +1,24 @@
+name: sync-v221
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-v221.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and apply source
+        run: |
+          curl -L -k --http1.1 --retry 3 --connect-timeout 30 -o /tmp/sync.zip "https://aka.doubaocdn.com/s/t7ohGyOgnk"
+          unzip -o /tmp/sync.zip -d .
+      - name: Commit and push
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet || git commit -m 'fix(ui): 全面修复图标按钮尺寸与多屏适配 (v2.2.1)'
+          git push
