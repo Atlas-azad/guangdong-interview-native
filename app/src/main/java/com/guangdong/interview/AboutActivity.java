@@ -37,9 +37,9 @@ public class AboutActivity extends Activity {
         TextView tag = Ui.text(this, "广东公务员、事业单位面试备考", 12, Ui.MUTED, false);
         tag.setPadding(0, Ui.dp(this, 4), 0, 0);
         hero.addView(tag);
-        LinearLayout chips = new LinearLayout(this);
-        chips.setOrientation(LinearLayout.HORIZONTAL);
-        chips.setGravity(Gravity.CENTER);
+        FlowLayout chips = Ui.flow(this);
+        chips.setGaps(7, 6);
+        chips.setGravity(Gravity.CENTER_HORIZONTAL);
         chips.setPadding(0, Ui.dp(this, 14), 0, 0);
         String[] labels = {"广东真题", "录音转写", "AI 点评"};
         int[] icons = {R.drawable.ic_book, R.drawable.ic_mic, R.drawable.ic_sparkles};
@@ -53,11 +53,9 @@ public class AboutActivity extends Activity {
             TextView t = Ui.text(this, labels[i], 11, Ui.BLUE, true);
             t.setPadding(Ui.dp(this, 4), 0, 0, 0);
             chip.addView(t);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            if (i > 0) lp.leftMargin = Ui.dp(this, 7);
-            chips.addView(chip, lp);
+            chips.addFlow(chip, 0, 0);
         }
-        hero.addView(chips);
+        hero.addView(chips, new LinearLayout.LayoutParams(-1, -2));
         addBottom(p, hero, 12);
 
         LinearLayout privacy = Ui.card(this);
@@ -82,7 +80,7 @@ public class AboutActivity extends Activity {
                 "本地规则评分完全离线，AI 评分和语音转写为可选联网功能",
                 "练习记录保存在手机本地数据库，不收集、不上传",
                 "不包含广告、社交、付费或用户上传内容",
-                "当前版本 2.2.0 · 原生本地应用"
+                "当前版本 2.2.1 · 原生本地应用"
         };
         for (String line : lines) {
             TextView t = Ui.text(this, "· " + line, 13, Ui.MUTED, false);

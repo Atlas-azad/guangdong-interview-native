@@ -77,8 +77,8 @@ public class GuangdongActivity extends Activity {
         p.addView(hero, hlp);
 
         // 考试类型 tabs
-        LinearLayout tabs = new LinearLayout(this);
-        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        FlowLayout tabs = Ui.flow(this);
+        tabs.setGaps(6, 6);
         String[] labels = {"全部真题", "公务员面试", "事业单位面试"};
         String[] values = {"", "公务员面试", "事业单位面试"};
         for (int i = 0; i < labels.length; i++) {
@@ -88,6 +88,8 @@ public class GuangdongActivity extends Activity {
             col.setOrientation(LinearLayout.VERTICAL);
             col.setGravity(Gravity.CENTER_HORIZONTAL);
             col.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 6));
+            col.setClickable(true);
+            col.setFocusable(true);
             if (active) col.setBackground(Ui.rounded(Ui.BLUE_SOFT, 999, this));
             col.addView(Ui.text(this, labels[i], 13, active ? Ui.BLUE : Ui.MUTED, active));
             View line = new View(this);
@@ -95,9 +97,7 @@ public class GuangdongActivity extends Activity {
             line.setAlpha(active ? 1f : 0f);
             col.addView(line, Ui.lpMargins(Ui.dp(this, 18), Ui.dp(this, 2), 0, Ui.dp(this, 4), 0, 0));
             col.setOnClickListener(v -> { examType = val; render(); });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            if (i > 0) lp.leftMargin = Ui.dp(this, 4);
-            tabs.addView(col, lp);
+            tabs.addFlow(col, 0, 0);
         }
         p.addView(tabs, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 10)));
 

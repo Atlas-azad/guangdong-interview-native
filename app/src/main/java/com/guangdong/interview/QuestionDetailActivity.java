@@ -6,7 +6,6 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -40,17 +39,14 @@ public class QuestionDetailActivity extends Activity {
 
         LinearLayout head = Ui.card(this);
         head.setPadding(Ui.dp(this, 15), Ui.dp(this, 14), Ui.dp(this, 15), Ui.dp(this, 14));
-        LinearLayout tags = new LinearLayout(this);
-        tags.setOrientation(LinearLayout.HORIZONTAL);
-        tags.addView(Ui.tag(this, q.category, Ui.BLUE_SOFT, Ui.BLUE));
+        FlowLayout tags = Ui.flow(this);
+        tags.setGaps(6, 6);
+        tags.addFlow(Ui.tag(this, q.category, Ui.BLUE_SOFT, Ui.BLUE), 0, 0);
         addTag(tags, q.examType, Ui.SECONDARY, Ui.TEXT_SOFT);
         addTag(tags, q.province, Ui.SEAL_SOFT, Ui.SEAL);
         if (q.year > 0) addTag(tags, q.year + "年", Ui.SECONDARY, Ui.MUTED);
         if (q.duration != null && !q.duration.isEmpty()) addTag(tags, "参考 " + q.duration, Ui.SECONDARY, Ui.MUTED);
-        HorizontalScrollView hs = new HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        hs.addView(tags);
-        head.addView(hs, new LinearLayout.LayoutParams(-1, -2));
+        head.addView(tags, new LinearLayout.LayoutParams(-1, -2));
 
         TextView source = Ui.text(this, "来源：" + q.source, 11, Ui.MUTED, false);
         source.setPadding(0, Ui.dp(this, 8), 0, 0);
@@ -122,11 +118,9 @@ public class QuestionDetailActivity extends Activity {
         setContentView(root);
     }
 
-    private void addTag(LinearLayout parent, String text, int bg, int color) {
+    private void addTag(FlowLayout parent, String text, int bg, int color) {
         if (text == null || text.trim().isEmpty()) return;
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.leftMargin = Ui.dp(this, 6);
-        parent.addView(Ui.tag(this, text, bg, color), lp);
+        parent.addFlow(Ui.tag(this, text, bg, color), 0, 0);
     }
 
     private LinearLayout answerCard(String index, String title, String body, int accent, int headerBg) {

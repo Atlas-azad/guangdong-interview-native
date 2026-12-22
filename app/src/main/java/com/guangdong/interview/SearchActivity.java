@@ -16,7 +16,6 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -63,12 +62,11 @@ public class SearchActivity extends Activity {
         input.setSingleLine(true);
         input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         input.setTextSize(15);
-        searchRow.addView(input, new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1));
+        searchRow.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
         TextView searchBtn = Ui.button(this, "搜索", true);
         searchBtn.setTextSize(14);
-        searchBtn.setPadding(Ui.dp(this, 16), Ui.dp(this, 11), Ui.dp(this, 16), Ui.dp(this, 11));
         searchBtn.setOnClickListener(v -> doSearch());
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, Ui.dp(this, 44));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
         slp.leftMargin = Ui.dp(this, 8);
         searchRow.addView(searchBtn, slp);
         p.addView(searchRow, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 10)));
@@ -125,16 +123,16 @@ public class SearchActivity extends Activity {
         card.setPadding(Ui.dp(this, 18), Ui.dp(this, 28), Ui.dp(this, 18), Ui.dp(this, 26));
         card.addView(Ui.iconTile(this, R.drawable.ic_search, Ui.BLUE_SOFT, Ui.BLUE, 52, 999));
         TextView title = Ui.titleText(this, "输入关键词搜索真题", 18, Ui.TEXT);
+        title.setGravity(Gravity.CENTER);
         title.setPadding(0, Ui.dp(this, 12), 0, 0);
         card.addView(title);
         TextView d = Ui.text(this, "支持按题干或材料中的一句话、几个关键词检索全部真题，并按相关度排序。", 13, Ui.MUTED, false);
         d.setGravity(Gravity.CENTER);
-        d.setPadding(Ui.dp(this, 8), Ui.dp(this, 7), Ui.dp(this, 8), Ui.dp(this, 12));
+        d.setPadding(Ui.dp(this, 6), Ui.dp(this, 7), Ui.dp(this, 6), Ui.dp(this, 14));
         card.addView(d);
-        HorizontalScrollView hs = new HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
+        FlowLayout row = Ui.flow(this);
+        row.setGaps(8, 8);
+        row.setGravity(Gravity.CENTER);
         String[] suggestions = {"群众路线", "乡村振兴", "应急处理", "基层治理"};
         for (String s : suggestions) {
             TextView chip = Ui.chip(this, s, false);
@@ -143,10 +141,9 @@ public class SearchActivity extends Activity {
                 input.setSelection(s.length());
                 doSearch();
             });
-            row.addView(chip);
+            row.addFlow(chip, 0, 0);
         }
-        hs.addView(row);
-        card.addView(hs, new LinearLayout.LayoutParams(-1, -2));
+        card.addView(row, new LinearLayout.LayoutParams(-1, -2));
         resultsHost.addView(card, Ui.lpMargins(-1, -2, 0, Ui.dp(this, 4), 0, 0));
     }
 
@@ -159,6 +156,7 @@ public class SearchActivity extends Activity {
             card.setPadding(Ui.dp(this, 18), Ui.dp(this, 28), Ui.dp(this, 18), Ui.dp(this, 24));
             card.addView(Ui.iconTile(this, R.drawable.ic_search, Ui.SECONDARY, Ui.MUTED, 52, 999));
             TextView title = Ui.titleText(this, "未找到相关真题", 18, Ui.TEXT);
+            title.setGravity(Gravity.CENTER);
             title.setPadding(0, Ui.dp(this, 12), 0, 0);
             card.addView(title);
             TextView d = Ui.text(this, "没有找到包含“" + query + "”的题目，试试减少关键词、换一种表述，或去题库按地区、题型筛选。", 13, Ui.MUTED, false);
@@ -218,16 +216,13 @@ public class SearchActivity extends Activity {
         LinearLayout c = Ui.card(this);
         c.setPadding(Ui.dp(this, 14), Ui.dp(this, 13), Ui.dp(this, 14), Ui.dp(this, 12));
 
-        LinearLayout meta = new LinearLayout(this);
-        meta.setOrientation(LinearLayout.HORIZONTAL);
-        meta.addView(Ui.tag(this, q.category, Ui.BLUE_SOFT, Ui.BLUE));
+        FlowLayout meta = Ui.flow(this);
+        meta.setGaps(6, 5);
+        meta.addFlow(Ui.tag(this, q.category, Ui.BLUE_SOFT, Ui.BLUE), 0, 0);
         addTag(meta, q.examType, Ui.SECONDARY, Ui.TEXT_SOFT);
         addTag(meta, q.province, Ui.SEAL_SOFT, Ui.SEAL);
         if (q.year > 0) addTag(meta, q.year + "年", Ui.SECONDARY, Ui.MUTED);
-        HorizontalScrollView hs = new HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        hs.addView(meta);
-        c.addView(hs, new LinearLayout.LayoutParams(-1, -2));
+        c.addView(meta, new LinearLayout.LayoutParams(-1, -2));
 
         TextView title = Ui.text(this, "", 15, Ui.TEXT, true);
         title.setText(highlight(q.title));
@@ -260,11 +255,9 @@ public class SearchActivity extends Activity {
         return c;
     }
 
-    private void addTag(LinearLayout parent, String text, int bg, int color) {
+    private void addTag(FlowLayout parent, String text, int bg, int color) {
         if (text == null || text.trim().isEmpty()) return;
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.leftMargin = Ui.dp(this, 6);
-        parent.addView(Ui.tag(this, text, bg, color), lp);
+        parent.addFlow(Ui.tag(this, text, bg, color), 0, 0);
     }
 
     private String snippetFor(Models.Question q) {

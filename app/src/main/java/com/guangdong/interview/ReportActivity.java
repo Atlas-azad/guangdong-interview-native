@@ -54,13 +54,13 @@ public class ReportActivity extends Activity {
         hero.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
         hero.setBackground(Ui.bordered(Color.WHITE, Color.parseColor("#DFE9FB"), 22, 1, this));
 
-        LinearLayout badges = new LinearLayout(this);
-        badges.setOrientation(LinearLayout.HORIZONTAL);
-        badges.setGravity(Gravity.CENTER);
-        badges.addView(Ui.tag(this, "ai".equals(e.source) ? "AI 考官评分" : "本地规则评分（离线）", "ai".equals(e.source) ? Ui.BLUE_SOFT : Ui.SECONDARY, "ai".equals(e.source) ? Ui.BLUE : Ui.TEXT_SOFT));
+        FlowLayout badges = Ui.flow(this);
+        badges.setGaps(6, 5);
+        badges.setGravity(Gravity.CENTER_HORIZONTAL);
+        badges.addFlow(Ui.tag(this, "ai".equals(e.source) ? "AI 考官评分" : "本地规则评分（离线）", "ai".equals(e.source) ? Ui.BLUE_SOFT : Ui.SECONDARY, "ai".equals(e.source) ? Ui.BLUE : Ui.TEXT_SOFT), 0, 0);
         String modeLabel = "mock".equals(attempt.mode) ? "整套模拟" : "continue".equals(attempt.mode) ? "继续练习" : "单题练习";
-        badges.addView(Ui.tag(this, modeLabel, Ui.SECONDARY, Ui.MUTED), Ui.lpMargins(-2, -2, Ui.dp(this, 6), 0, 0, 0));
-        hero.addView(badges);
+        badges.addFlow(Ui.tag(this, modeLabel, Ui.SECONDARY, Ui.MUTED), 0, 0);
+        hero.addView(badges, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout scoreCircle = new LinearLayout(this);
         scoreCircle.setOrientation(LinearLayout.VERTICAL);

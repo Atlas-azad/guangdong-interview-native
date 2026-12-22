@@ -99,7 +99,7 @@ public class SettingsActivity extends Activity {
             e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
             e.setHint("sk-…");
         }
-        parent.addView(e, new LinearLayout.LayoutParams(-1, Ui.dp(this, 46)));
+        parent.addView(e, new LinearLayout.LayoutParams(-1, -2));
         return e;
     }
 

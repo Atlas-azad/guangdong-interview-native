@@ -9,7 +9,7 @@ JDK="${JAVA_HOME:-$HOME/jdk}"
 export JAVA_HOME="$JDK"
 export PATH="$JAVA_HOME/bin:$PATH"
 
-OUT="${OUT_APK:-$ROOT/build/guangdong-interview-v2.2.0.apk}"
+OUT="${OUT_APK:-$ROOT/build/guangdong-interview-v2.2.1.apk}"
 B="$ROOT/build"
 rm -rf "$B/gen" "$B/classes" "$B/dex" "$B/unsigned.apk" "$B/aligned.apk" "$B/classes.txt" "$B/sources.txt"
 mkdir -p "$B/gen" "$B/classes" "$B/dex"

@@ -139,6 +139,8 @@ public class ProfileActivity extends Activity {
                 col.addView(Ui.text(this, Ui.formatDateTime(a.createdAt), 10.5f, Ui.MUTED, false));
                 row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
                 row.addView(Ui.icon(this, R.drawable.ic_chevron_right, 17, Color.parseColor("#94A3B8")));
+                row.setClickable(true);
+                row.setFocusable(true);
                 row.setOnClickListener(v -> startActivity(new Intent(this, ReportActivity.class).putExtra("record_id", a.id)));
                 recent.addView(row);
             }

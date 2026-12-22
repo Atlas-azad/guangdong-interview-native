@@ -95,16 +95,15 @@ public class AnswerActivity extends Activity {
             }
             qCard.addView(prog);
         }
-        LinearLayout metaRow = new LinearLayout(this);
-        metaRow.setOrientation(LinearLayout.HORIZONTAL);
-        metaRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        FlowLayout metaRow = Ui.flow(this);
+        metaRow.setGaps(6, 5);
         if (!pos.isEmpty()) {
-            metaRow.addView(Ui.tag(this, pos, Ui.BLUE_SOFT, Ui.BLUE), Ui.lpMargins(-2, -2, 0, 0, Ui.dp(this, 6), 0));
+            metaRow.addFlow(Ui.tag(this, pos, Ui.BLUE_SOFT, Ui.BLUE), 0, 0);
         }
-        metaRow.addView(Ui.tag(this, q.category, Ui.SECONDARY, Ui.TEXT_SOFT));
-        if (q.examType != null && !q.examType.isEmpty()) metaRow.addView(Ui.tag(this, q.examType, Ui.SECONDARY, Ui.TEXT_SOFT), Ui.lpMargins(-2, -2, Ui.dp(this, 6), 0, 0, 0));
-        if (q.province != null && !q.province.isEmpty()) metaRow.addView(Ui.tag(this, q.province, Ui.SEAL_SOFT, Ui.SEAL), Ui.lpMargins(-2, -2, Ui.dp(this, 6), 0, 0, 0));
-        qCard.addView(metaRow);
+        metaRow.addFlow(Ui.tag(this, q.category, Ui.SECONDARY, Ui.TEXT_SOFT), 0, 0);
+        if (q.examType != null && !q.examType.isEmpty()) metaRow.addFlow(Ui.tag(this, q.examType, Ui.SECONDARY, Ui.TEXT_SOFT), 0, 0);
+        if (q.province != null && !q.province.isEmpty()) metaRow.addFlow(Ui.tag(this, q.province, Ui.SEAL_SOFT, Ui.SEAL), 0, 0);
+        qCard.addView(metaRow, new LinearLayout.LayoutParams(-1, -2));
         TextView title = Ui.text(this, q.title, 18, Ui.TEXT, true);
         title.setLineSpacing(Ui.dp(this, 7), 1f);
         title.setPadding(0, Ui.dp(this, 11), 0, Ui.dp(this, 6));

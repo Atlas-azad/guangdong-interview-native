@@ -18,7 +18,6 @@ import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -84,6 +83,8 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Ui.BG);
 
         headerHost = new FrameLayout(this);
+        headerHost.setBackgroundColor(Color.WHITE);
+        headerHost.setElevation(Ui.dp(this, 1));
         root.addView(headerHost, new LinearLayout.LayoutParams(-1, Ui.dp(this, 58)));
 
         content = new FrameLayout(this);
@@ -100,16 +101,18 @@ public class MainActivity extends Activity {
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
             item.setClickable(true);
+            item.setFocusable(true);
             item.setOnClickListener(v -> switchTab(idx));
             ImageView icon = new ImageView(this);
             icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             LinearLayout iconWrap = new LinearLayout(this);
             iconWrap.setGravity(Gravity.CENTER);
-            iconWrap.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 21), Ui.dp(this, 21)));
-            item.addView(iconWrap, new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 34)));
-            TextView label = Ui.text(this, titles[i], 10, Ui.MUTED, true);
+            iconWrap.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
+            item.addView(iconWrap, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+            TextView label = Ui.text(this, titles[i], 10.5f, Ui.MUTED, true);
             label.setGravity(Gravity.CENTER);
-            label.setPadding(0, Ui.dp(this, 3), 0, 0);
+            label.setIncludeFontPadding(false);
+            label.setPadding(0, Ui.dp(this, 4), 0, 0);
             item.addView(label);
             nav.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
             navItems[i] = item;
@@ -252,25 +255,26 @@ public class MainActivity extends Activity {
             tagWrap.addView(underline, Ui.lpMargins(Ui.dp(this, 18), Ui.dp(this, 2), 0, Ui.dp(this, 3), 0, 0));
             bar.addView(tagWrap, new LinearLayout.LayoutParams(-2, -2));
 
-            LinearLayout searchBtn = Ui.iconTile(this, R.drawable.ic_search, Color.parseColor("#F1F5FC"), Ui.TEXT, 40, 999);
+            LinearLayout searchBtn = Ui.iconTile(this, R.drawable.ic_search, Color.parseColor("#F1F5FC"), Ui.TEXT, 42, 999);
             searchBtn.setOnClickListener(v -> startActivity(new Intent(this, SearchActivity.class)));
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40));
-            slp.leftMargin = Ui.dp(this, 12);
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42));
+            slp.leftMargin = Ui.dp(this, 10);
             bar.addView(searchBtn, slp);
 
-            LinearLayout avatar = Ui.iconTile(this, R.drawable.ic_user, Color.parseColor("#DCE6F5"), Color.parseColor("#6B7C93"), 40, 999);
+            LinearLayout avatar = Ui.iconTile(this, R.drawable.ic_user, Color.parseColor("#DCE6F5"), Color.parseColor("#6B7C93"), 42, 999);
             avatar.setBackground(Ui.bordered(Color.parseColor("#E4ECF9"), Color.WHITE, 999, 2, this));
             avatar.setOnClickListener(v -> switchTab(4));
-            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40));
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42));
             alp.leftMargin = Ui.dp(this, 8);
             bar.addView(avatar, alp);
         } else {
             TextView title = Ui.titleText(this, titles[currentTab], 21, Ui.TEXT);
+            title.setGravity(Gravity.CENTER_VERTICAL);
             bar.addView(title, new LinearLayout.LayoutParams(0, -1, 1));
-            LinearLayout avatar = Ui.iconTile(this, R.drawable.ic_user, Color.parseColor("#DCE6F5"), Color.parseColor("#6B7C93"), 40, 999);
+            LinearLayout avatar = Ui.iconTile(this, R.drawable.ic_user, Color.parseColor("#DCE6F5"), Color.parseColor("#6B7C93"), 42, 999);
             avatar.setBackground(Ui.bordered(Color.parseColor("#E4ECF9"), Color.WHITE, 999, 2, this));
             avatar.setOnClickListener(v -> switchTab(4));
-            bar.addView(avatar, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+            bar.addView(avatar, new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42)));
         }
         headerHost.addView(bar, new FrameLayout.LayoutParams(-1, -1));
     }
@@ -308,6 +312,7 @@ public class MainActivity extends Activity {
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         col.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 6));
         col.setClickable(true);
+        col.setFocusable(true);
         col.setOnClickListener(v -> onClick.run());
         if (active) col.setBackground(Ui.rounded(Ui.BLUE_SOFT, 999, this));
         TextView t = Ui.text(this, label, 13, active ? Ui.BLUE : Ui.MUTED, active);
@@ -319,22 +324,15 @@ public class MainActivity extends Activity {
         return col;
     }
 
-    private LinearLayout segmentRow(String[] labels, String[] values, String current, Consumer<String> onSelect) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
+    private FlowLayout segmentRow(String[] labels, String[] values, String current, Consumer<String> onSelect) {
+        FlowLayout row = Ui.flow(this);
+        row.setGaps(6, 6);
         for (int i = 0; i < labels.length; i++) {
             final String val = values[i];
             View tab = segmentTab(labels[i], current.equals(val), () -> onSelect.accept(val));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            if (i > 0) lp.leftMargin = Ui.dp(this, 4);
-            row.addView(tab, lp);
+            row.addFlow(tab, 0, 0);
         }
         return row;
-    }
-
-    private void addTopSpace(LinearLayout parent, View view, int bottomDp) {
-        addCard(parent, view, bottomDp);
     }
 
     // ==================== 练习首页 ====================
@@ -594,20 +592,16 @@ public class MainActivity extends Activity {
         LinearLayout c = Ui.card(this);
         c.setPadding(Ui.dp(this, 14), Ui.dp(this, 13), Ui.dp(this, 14), Ui.dp(this, 12));
 
-        LinearLayout meta = new LinearLayout(this);
-        meta.setOrientation(LinearLayout.HORIZONTAL);
-        meta.setGravity(Gravity.CENTER_VERTICAL);
+        FlowLayout meta = Ui.flow(this);
+        meta.setGaps(6, 5);
         if (showIndex) {
-            meta.addView(tag("第 " + index + " 题", Ui.SECONDARY, Ui.MUTED));
+            meta.addFlow(tag("第 " + index + " 题", Ui.SECONDARY, Ui.MUTED), 0, 0);
         }
-        meta.addView(tag(q.category == null || q.category.isEmpty() ? "面试题" : q.category, Ui.BLUE_SOFT, Ui.BLUE), tagMargins());
-        if (q.examType != null && !q.examType.isEmpty()) meta.addView(tag(q.examType, Ui.SECONDARY, Ui.TEXT_SOFT), tagMargins());
-        if (q.province != null && !q.province.isEmpty()) meta.addView(tag(q.province, Ui.SEAL_SOFT, Ui.SEAL), tagMargins());
-        if (q.year > 0) meta.addView(tag(q.year + "年", Ui.SECONDARY, Ui.MUTED), tagMargins());
-        HorizontalScrollView metaScroll = new HorizontalScrollView(this);
-        metaScroll.setHorizontalScrollBarEnabled(false);
-        metaScroll.addView(meta);
-        c.addView(metaScroll, new LinearLayout.LayoutParams(-1, -2));
+        meta.addFlow(tag(q.category == null || q.category.isEmpty() ? "面试题" : q.category, Ui.BLUE_SOFT, Ui.BLUE), 0, 0);
+        if (q.examType != null && !q.examType.isEmpty()) meta.addFlow(tag(q.examType, Ui.SECONDARY, Ui.TEXT_SOFT), 0, 0);
+        if (q.province != null && !q.province.isEmpty()) meta.addFlow(tag(q.province, Ui.SEAL_SOFT, Ui.SEAL), 0, 0);
+        if (q.year > 0) meta.addFlow(tag(q.year + "年", Ui.SECONDARY, Ui.MUTED), 0, 0);
+        c.addView(meta, new LinearLayout.LayoutParams(-1, -2));
 
         TextView title = Ui.text(this, q.title, 15, Ui.TEXT, true);
         title.setMaxLines(3);
@@ -640,12 +634,6 @@ public class MainActivity extends Activity {
         return Ui.tag(this, text, bg, color);
     }
 
-    private LinearLayout.LayoutParams tagMargins() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.rightMargin = Ui.dp(this, 6);
-        return lp;
-    }
-
     // ==================== 题库 ====================
     private void showBank() {
         ScrollView sv = new ScrollView(this);
@@ -653,7 +641,7 @@ public class MainActivity extends Activity {
         LinearLayout p = Ui.page(this);
         p.setBackgroundColor(Color.TRANSPARENT);
 
-        TextView heading = Ui.titleText(this, "广东面试题库", 24, Ui.TEXT);
+        TextView heading = Ui.titleText(this, "面试题库", 24, Ui.TEXT);
         p.addView(heading);
         TextView sub = Ui.text(this, "共 " + store.questionCount() + " 道 · 可按题型、地区、年份筛选", 12, Ui.MUTED, false);
         sub.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 12));
@@ -676,7 +664,7 @@ public class MainActivity extends Activity {
         addCard(p, searchEntry, 12);
 
         // 考试类型 tabs
-        LinearLayout examTabs = segmentRow(
+        FlowLayout examTabs = segmentRow(
                 new String[]{"全部真题", "公务员面试", "事业单位面试"},
                 new String[]{"", "公务员面试", "事业单位面试"},
                 bankExam,
@@ -691,35 +679,31 @@ public class MainActivity extends Activity {
         bankSearchView.setSingleLine(true);
         bankSearchView.setTextSize(14);
         bankSearchView.setText(bankQuery);
-        searchRow.addView(bankSearchView, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1));
+        searchRow.addView(bankSearchView, new LinearLayout.LayoutParams(0, -2, 1));
         TextView clear = Ui.smallButton(this, "重置", false);
-        clear.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        clear.setPadding(Ui.dp(this, 13), Ui.dp(this, 10), Ui.dp(this, 13), Ui.dp(this, 10));
         clear.setOnClickListener(v -> {
             bankQuery = ""; bankProvince = "all"; bankExam = ""; bankCategory = ""; bankYear = ""; bankLimit = 12;
             showBank();
         });
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, Ui.dp(this, 42));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
         clp.leftMargin = Ui.dp(this, 8);
         searchRow.addView(clear, clp);
         addCard(p, searchRow, 8);
 
-        // 筛选行
-        HorizontalScrollView filterScroll = new HorizontalScrollView(this);
-        filterScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout filterRow = new LinearLayout(this);
-        filterRow.setOrientation(LinearLayout.HORIZONTAL);
-        filterRow.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 2));
+        // 筛选行：自动换行，窄屏也不会被截断
+        FlowLayout filterRow = Ui.flow(this);
+        filterRow.setGaps(8, 6);
         TextView provinceChip = filterDropdown("地区：" + ("all".equals(bankProvince) ? "全部" : Ui.regionName(bankProvince)), !"all".equals(bankProvince));
         provinceChip.setOnClickListener(v -> pickProvinceFilter());
-        filterRow.addView(provinceChip, filterChipLp());
+        filterRow.addFlow(provinceChip, 0, 0);
         TextView categoryChip = filterDropdown("题型：" + (bankCategory.isEmpty() ? "全部" : bankCategory), !bankCategory.isEmpty());
         categoryChip.setOnClickListener(v -> pickCategoryFilter());
-        filterRow.addView(categoryChip, filterChipLp());
+        filterRow.addFlow(categoryChip, 0, 0);
         TextView yearChip = filterDropdown("年份：" + (bankYear.isEmpty() ? "全部" : bankYear + " 年"), !bankYear.isEmpty());
         yearChip.setOnClickListener(v -> pickYearFilter());
-        filterRow.addView(yearChip, filterChipLp());
-        filterScroll.addView(filterRow);
-        p.addView(filterScroll, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 6)));
+        filterRow.addFlow(yearChip, 0, 0);
+        p.addView(filterRow, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 4)));
 
         LinearLayout listHeader = new LinearLayout(this);
         listHeader.setOrientation(LinearLayout.HORIZONTAL);
@@ -749,15 +733,11 @@ public class MainActivity extends Activity {
         refreshBankList();
     }
 
-    private LinearLayout.LayoutParams filterChipLp() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.rightMargin = Ui.dp(this, 8);
-        return lp;
-    }
-
     private TextView filterDropdown(String label, boolean active) {
         TextView t = Ui.text(this, label + " ▾", 12, active ? Ui.BLUE : Ui.TEXT_SOFT, active);
-        t.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(Ui.dp(this, 36));
+        t.setPadding(Ui.dp(this, 13), Ui.dp(this, 8), Ui.dp(this, 13), Ui.dp(this, 8));
         t.setBackground(active ? Ui.bordered(Ui.BLUE_SOFT, Color.parseColor("#C7D6F8"), 999, 1, this) : Ui.rounded(Ui.SECONDARY, 999, this));
         t.setClickable(true);
         return t;
@@ -817,9 +797,11 @@ public class MainActivity extends Activity {
             empty.setGravity(Gravity.CENTER_HORIZONTAL);
             empty.addView(Ui.iconTile(this, R.drawable.ic_search, Ui.BLUE_SOFT, Ui.BLUE, 48, 999));
             TextView t = Ui.titleText(this, "未找到符合条件的题目", 17, Ui.TEXT);
+            t.setGravity(Gravity.CENTER);
             t.setPadding(0, Ui.dp(this, 10), 0, 0);
             empty.addView(t);
             TextView d = Ui.text(this, "试试放宽筛选条件或清空关键词。", 13, Ui.MUTED, false);
+            d.setGravity(Gravity.CENTER);
             d.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 10));
             empty.addView(d);
             addCard(bankListHost, empty, 8);
@@ -972,33 +954,25 @@ public class MainActivity extends Activity {
     }
 
     private void addPillGroup(LinearLayout parent, String[] labels, String[] values, String current, Consumer<String> onSelect) {
-        LinearLayout wrap = new LinearLayout(this);
-        wrap.setOrientation(LinearLayout.HORIZONTAL);
-        int countInRow = 0;
-        LinearLayout row = null;
+        FlowLayout flow = Ui.flow(this);
+        flow.setGaps(8, 8);
         for (int i = 0; i < labels.length; i++) {
-            if (countInRow == 0) {
-                row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
-                rowLp.topMargin = Ui.dp(this, 8);
-                wrap.addView(row, rowLp);
-            }
             final String val = values[i];
             boolean active = current.equals(val);
             TextView pill = Ui.text(this, labels[i], 12, active ? Color.WHITE : Ui.TEXT_SOFT, active);
-            pill.setPadding(Ui.dp(this, 13), Ui.dp(this, 9), Ui.dp(this, 13), Ui.dp(this, 9));
+            pill.setGravity(Gravity.CENTER);
+            pill.setMinHeight(Ui.dp(this, 36));
+            pill.setPadding(Ui.dp(this, 13), Ui.dp(this, 8), Ui.dp(this, 13), Ui.dp(this, 8));
             if (active) pill.setBackground(Ui.gradient(Ui.PRIMARY_LIGHT, Ui.BLUE, GradientDrawable.Orientation.TOP_BOTTOM, 999, this));
             else pill.setBackground(Ui.rounded(Color.parseColor("#EEF2F8"), 999, this));
             pill.setClickable(true);
+            pill.setFocusable(true);
             pill.setOnClickListener(v -> onSelect.accept(val));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.rightMargin = Ui.dp(this, 8);
-            row.addView(pill, lp);
-            countInRow++;
-            if (countInRow >= 3 || i == labels.length - 1) { countInRow = 0; }
+            flow.addFlow(pill, 0, 0);
         }
-        parent.addView(wrap, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
+        flp.topMargin = Ui.dp(this, 9);
+        parent.addView(flow, flp);
     }
 
     // ==================== 记录 ====================
@@ -1034,20 +1008,22 @@ public class MainActivity extends Activity {
         }
         addCard(p, statsCard, 12);
 
-        LinearLayout filterRow = new LinearLayout(this);
-        filterRow.setOrientation(LinearLayout.HORIZONTAL);
+        FlowLayout filterRow = Ui.flow(this);
+        filterRow.setGaps(8, 6);
         String[] fl = {"全部", "单题练习", "整套模拟"};
         String[] fv = {"", "single", "mock"};
         for (int i = 0; i < 3; i++) {
             final String fval = fv[i];
             boolean active = historyFilter.equals(fval);
             TextView chip = Ui.text(this, fl[i], 12, active ? Color.WHITE : Ui.TEXT_SOFT, active);
+            chip.setGravity(Gravity.CENTER);
+            chip.setMinHeight(Ui.dp(this, 36));
             chip.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
             chip.setBackground(active ? Ui.gradient(Ui.PRIMARY_LIGHT, Ui.BLUE, GradientDrawable.Orientation.TOP_BOTTOM, 999, this) : Ui.rounded(Ui.SECONDARY, 999, this));
+            chip.setClickable(true);
+            chip.setFocusable(true);
             chip.setOnClickListener(v -> { historyFilter = fval; switchTab(3); });
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
-            clp.rightMargin = Ui.dp(this, 8);
-            filterRow.addView(chip, clp);
+            filterRow.addFlow(chip, 0, 0);
         }
         p.addView(filterRow, Ui.lpMargins(-1, -2, 0, Ui.dp(this, 2), 0, Ui.dp(this, 12)));
 
@@ -1062,9 +1038,11 @@ public class MainActivity extends Activity {
             empty.setGravity(Gravity.CENTER_HORIZONTAL);
             empty.addView(Ui.iconTile(this, R.drawable.ic_history, Ui.BLUE_SOFT, Ui.BLUE, 50, 999));
             TextView t = Ui.titleText(this, "还没有练习记录", 17, Ui.TEXT);
+            t.setGravity(Gravity.CENTER);
             t.setPadding(0, Ui.dp(this, 10), 0, 0);
             empty.addView(t);
             TextView d = Ui.text(this, "到“练习”或“题库”里选一道题开始吧", 13, Ui.MUTED, false);
+            d.setGravity(Gravity.CENTER);
             d.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 12));
             empty.addView(d);
             TextView go = Ui.button(this, "去题库挑一题", true);
@@ -1088,13 +1066,13 @@ public class MainActivity extends Activity {
         top.setGravity(Gravity.TOP);
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout badges = new LinearLayout(this);
-        badges.setOrientation(LinearLayout.HORIZONTAL);
-        badges.addView(tag("已完成", Ui.GREEN_LIGHT, Ui.GREEN));
+        FlowLayout badges = Ui.flow(this);
+        badges.setGaps(6, 5);
+        badges.addFlow(tag("已完成", Ui.GREEN_LIGHT, Ui.GREEN), 0, 0);
         String modeLabel = "mock".equals(a.mode) ? "整套模拟" : "continue".equals(a.mode) ? "继续练习" : "单题练习";
-        badges.addView(tag(modeLabel, Ui.BLUE_SOFT, Ui.BLUE), tagMargins());
-        badges.addView(tag("ai".equals(a.evaluation.source) ? "AI 评分" : "本地评分", Ui.SECONDARY, Ui.MUTED), tagMargins());
-        left.addView(badges);
+        badges.addFlow(tag(modeLabel, Ui.BLUE_SOFT, Ui.BLUE), 0, 0);
+        badges.addFlow(tag("ai".equals(a.evaluation.source) ? "AI 评分" : "本地评分", Ui.SECONDARY, Ui.MUTED), 0, 0);
+        left.addView(badges, new LinearLayout.LayoutParams(-1, -2));
         TextView title = Ui.titleText(this, a.title, 16, Ui.TEXT);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
@@ -1263,7 +1241,7 @@ public class MainActivity extends Activity {
                 .setNegativeButton("取消", null).show());
         addCard(p, services, 14);
 
-        TextView version = Ui.text(this, "粤面通 v2.2.0 · 1609 道真题离线内置", 11, Ui.MUTED, false);
+        TextView version = Ui.text(this, "粤面通 v2.2.1 · 1609 道真题离线内置", 11, Ui.MUTED, false);
         version.setGravity(Gravity.CENTER);
         p.addView(version);
 
@@ -1276,6 +1254,8 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        row.setClickable(true);
+        row.setFocusable(true);
         row.setOnClickListener(click);
         int tint = danger ? Ui.RED : Ui.BLUE;
         row.addView(Ui.iconTile(this, iconRes, danger ? Ui.SEAL_SOFT : Ui.BLUE_SOFT, tint, 34, 11));

@@ -2,8 +2,17 @@ package com.guangdong.interview;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
 import android.view.Gravity;
@@ -44,6 +53,10 @@ public final class Ui {
         return Math.round(v * c.getResources().getDisplayMetrics().density);
     }
 
+    public static float dpf(Context c, float v) {
+        return v * c.getResources().getDisplayMetrics().density;
+    }
+
     public static void initWindow(Activity a) {
         Window w = a.getWindow();
         w.setStatusBarColor(Color.WHITE);
@@ -56,19 +69,19 @@ public final class Ui {
     public static GradientDrawable rounded(int color, float radiusDp, Context c) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        d.setCornerRadius(dp(c, (int) radiusDp));
+        d.setCornerRadius(dpf(c, radiusDp));
         return d;
     }
 
     public static GradientDrawable bordered(int color, int strokeColor, float radiusDp, int strokeDp, Context c) {
         GradientDrawable d = rounded(color, radiusDp, c);
-        d.setStroke(dp(c, strokeDp), strokeColor);
+        d.setStroke(Math.max(1, dp(c, strokeDp)), strokeColor);
         return d;
     }
 
     public static GradientDrawable gradient(int c1, int c2, GradientDrawable.Orientation orientation, float radiusDp, Context c) {
         GradientDrawable d = new GradientDrawable(orientation, new int[]{c1, c2});
-        d.setCornerRadius(dp(c, (int) radiusDp));
+        d.setCornerRadius(dpf(c, radiusDp));
         return d;
     }
 
@@ -85,12 +98,9 @@ public final class Ui {
     }
 
     public static void heroBg(View v, float radiusDp) {
-        GradientDrawable d = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.parseColor("#4F83F5"), Color.parseColor("#1D5FE8")});
-        d.setCornerRadius(dp(v.getContext(), (int) radiusDp));
-        v.setBackground(d);
+        v.setBackground(new HeroDrawable(dpf(v.getContext(), radiusDp)));
         v.setElevation(dp(v.getContext(), 3));
+        v.setClipToOutline(true);
     }
 
     public static void pageBg(View v) {
@@ -105,14 +115,15 @@ public final class Ui {
         t.setText(s);
         t.setTextSize(sp);
         t.setTextColor(color);
-        t.setLineSpacing(dp(c, 3), 1f);
-        t.setTypeface(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL);
+        t.setLineSpacing(dpf(c, 2.5f), 1f);
+        t.setIncludeFontPadding(false);
+        t.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
         return t;
     }
 
     public static TextView titleText(Context c, String s, float sp, int color) {
         TextView t = text(c, s, sp, color, true);
-        t.setLetterSpacing(-0.02f);
+        t.setLetterSpacing(0.005f);
         return t;
     }
 
@@ -120,8 +131,9 @@ public final class Ui {
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(c, 16), dp(c, 16), dp(c, 16), dp(c, 16));
-        box.setBackground(bordered(Color.WHITE, Color.parseColor("#E4EAF3"), 18, 1, c));
+        box.setBackground(bordered(Color.WHITE, Color.parseColor("#E6ECF5"), 18, 1, c));
         box.setElevation(dp(c, 1));
+        box.setClipToOutline(true);
         return box;
     }
 
@@ -136,12 +148,14 @@ public final class Ui {
     public static TextView button(Context c, String label, boolean primary) {
         TextView b = text(c, label, 15, primary ? Color.WHITE : BLUE_DARK, true);
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(c, 16), dp(c, 13), dp(c, 16), dp(c, 13));
+        b.setIncludeFontPadding(false);
+        b.setMinHeight(dp(c, 46));
+        b.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
         if (primary) {
             b.setBackground(gradient(PRIMARY_LIGHT, BLUE, GradientDrawable.Orientation.TOP_BOTTOM, 999, c));
             b.setElevation(dp(c, 2));
         } else {
-            b.setBackground(bordered(Color.WHITE, Color.parseColor("#C7D6F8"), 999, 1, c));
+            b.setBackground(bordered(Color.WHITE, Color.parseColor("#C9D7F7"), 999, 1, c));
         }
         b.setClickable(true);
         b.setFocusable(true);
@@ -151,7 +165,8 @@ public final class Ui {
     public static TextView heroButton(Context c, String label) {
         TextView b = text(c, label, 16, BLUE_DARK, true);
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(c, 18), dp(c, 14), dp(c, 18), dp(c, 14));
+        b.setMinHeight(dp(c, 48));
+        b.setPadding(dp(c, 18), dp(c, 13), dp(c, 18), dp(c, 13));
         b.setBackground(rounded(Color.WHITE, 999, c));
         b.setElevation(dp(c, 2));
         b.setClickable(true);
@@ -161,19 +176,23 @@ public final class Ui {
     public static TextView smallButton(Context c, String label, boolean primary) {
         TextView b = text(c, label, 12, primary ? Color.WHITE : BLUE_DARK, true);
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(c, 11), dp(c, 7), dp(c, 11), dp(c, 7));
+        b.setMinHeight(dp(c, 36));
+        b.setPadding(dp(c, 13), dp(c, 8), dp(c, 13), dp(c, 8));
         if (primary) {
             b.setBackground(gradient(PRIMARY_LIGHT, BLUE, GradientDrawable.Orientation.TOP_BOTTOM, 999, c));
+            b.setElevation(dp(c, 1));
         } else {
-            b.setBackground(bordered(Color.WHITE, Color.parseColor("#C7D6F8"), 999, 1, c));
+            b.setBackground(bordered(Color.WHITE, Color.parseColor("#C9D7F7"), 999, 1, c));
         }
         b.setClickable(true);
+        b.setFocusable(true);
         return b;
     }
 
     public static TextView chip(Context c, String label, boolean selected) {
         TextView t = text(c, label, 12, selected ? Color.WHITE : Color.parseColor("#445066"), selected);
-        t.setPadding(dp(c, 12), dp(c, 7), dp(c, 12), dp(c, 7));
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(c, 13), dp(c, 8), dp(c, 13), dp(c, 8));
         if (selected) {
             t.setBackground(gradient(PRIMARY_LIGHT, BLUE, GradientDrawable.Orientation.TOP_BOTTOM, 999, c));
         } else {
@@ -187,7 +206,8 @@ public final class Ui {
     }
 
     public static TextView tag(Context c, String label, int bgColor, int textColor) {
-        TextView t = text(c, label, 10.5f, textColor, true);
+        TextView t = text(c, label == null ? "" : label, 11, textColor, true);
+        t.setGravity(Gravity.CENTER);
         t.setPadding(dp(c, 8), dp(c, 4), dp(c, 8), dp(c, 4));
         t.setBackground(rounded(bgColor, 999, c));
         return t;
@@ -198,6 +218,9 @@ public final class Ui {
         iv.setImageResource(resId);
         iv.setColorFilter(tint);
         iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        iv.setMinimumWidth(dp(c, sizeDp));
+        iv.setMinimumHeight(dp(c, sizeDp));
+        iv.setLayoutParams(new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp)));
         return iv;
     }
 
@@ -206,8 +229,12 @@ public final class Ui {
         box.setOrientation(LinearLayout.HORIZONTAL);
         box.setGravity(Gravity.CENTER);
         box.setBackground(rounded(bgColor, radiusDp, c));
-        ImageView iv = icon(c, resId, Math.round(sizeDp * 0.52f), tint);
-        box.addView(iv, new LinearLayout.LayoutParams(dp(c, Math.round(sizeDp * 0.52f)), dp(c, Math.round(sizeDp * 0.52f))));
+        int iconDp = Math.max(12, Math.round(sizeDp * 0.5f));
+        ImageView iv = icon(c, resId, iconDp, tint);
+        box.addView(iv, new LinearLayout.LayoutParams(dp(c, iconDp), dp(c, iconDp)));
+        box.setMinimumWidth(dp(c, sizeDp));
+        box.setMinimumHeight(dp(c, sizeDp));
+        box.setLayoutParams(new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp)));
         return box;
     }
 
@@ -216,19 +243,22 @@ public final class Ui {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackgroundColor(Color.WHITE);
+        bar.setElevation(dpf(c, 1f));
         bar.setPadding(dp(c, back ? 8 : 18), 0, dp(c, 16), 0);
         if (back) {
             LinearLayout backBtn = new LinearLayout(c);
             backBtn.setGravity(Gravity.CENTER);
-            backBtn.setBackground(rounded(Color.parseColor("#F3F6FB"), 999, c));
+            backBtn.setBackground(rounded(Color.parseColor("#F2F5FA"), 999, c));
             backBtn.addView(icon(c, R.drawable.ic_arrow_back, 20, TEXT), new LinearLayout.LayoutParams(dp(c, 20), dp(c, 20)));
             backBtn.setOnClickListener(v -> onBack.run());
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(c, 40), dp(c, 40));
-            blp.rightMargin = dp(c, 10);
+            blp.rightMargin = dp(c, 8);
             bar.addView(backBtn, blp);
         }
         TextView t = titleText(c, title, 20, TEXT);
+        t.setGravity(Gravity.CENTER_VERTICAL);
         t.setMaxLines(1);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         bar.addView(t, new LinearLayout.LayoutParams(0, -1, 1));
         bar.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(c, 56)));
         return bar;
@@ -246,7 +276,7 @@ public final class Ui {
     public static LinearLayout page(Context c) {
         LinearLayout p = new LinearLayout(c);
         p.setOrientation(LinearLayout.VERTICAL);
-        p.setPadding(dp(c, 16), dp(c, 16), dp(c, 16), dp(c, 28));
+        p.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 28));
         return p;
     }
 
@@ -266,12 +296,16 @@ public final class Ui {
         e.setHintTextColor(Color.parseColor("#94A3B8"));
         e.setTextColor(TEXT);
         e.setTextSize(15);
+        e.setIncludeFontPadding(false);
         e.setBackground(bordered(INPUT_BG, Color.parseColor("#E7ECF4"), 14, 1, c));
         e.setPadding(dp(c, 12), dp(c, 10), dp(c, 12), dp(c, 10));
+        e.setMinHeight(dp(c, 46));
         if (lines > 1) {
             e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
             e.setMinLines(lines);
             e.setGravity(Gravity.TOP);
+        } else {
+            e.setGravity(Gravity.CENTER_VERTICAL);
         }
         return e;
     }
@@ -326,5 +360,52 @@ public final class Ui {
         View v = new View(c);
         v.setBackgroundColor(Color.parseColor("#E8EDF5"));
         return v;
+    }
+
+    public static FlowLayout flow(Context c) {
+        FlowLayout flow = new FlowLayout(c);
+        flow.setGaps(6, 6);
+        return flow;
+    }
+
+    /** 带柔和圆形光斑的蓝色渐变背景，用于首页、模考等主视觉卡片。 */
+    public static class HeroDrawable extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint spot = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rect = new RectF();
+        private final RectF boundsR = new RectF();
+        private final Path clip = new Path();
+        private final float radius;
+
+        public HeroDrawable(float radius) {
+            this.radius = radius;
+            spot.setStyle(Paint.Style.FILL);
+        }
+
+        @Override public void onBoundsChange(android.graphics.Rect bounds) {
+            super.onBoundsChange(bounds);
+            rect.set(bounds);
+            boundsR.set(bounds);
+            clip.reset();
+            clip.addRoundRect(boundsR, radius, radius, Path.Direction.CW);
+            paint.setShader(new LinearGradient(bounds.left, bounds.top, bounds.right, bounds.bottom,
+                    Color.parseColor("#5A8DFF"), Color.parseColor("#1E5BE6"), Shader.TileMode.CLAMP));
+        }
+
+        @Override public void draw(Canvas canvas) {
+            if (rect.width() <= 0 || rect.height() <= 0) return;
+            canvas.save();
+            canvas.clipPath(clip);
+            canvas.drawRect(rect, paint);
+            spot.setColor(Color.parseColor("#20FFFFFF"));
+            canvas.drawCircle(rect.right - rect.width() * 0.08f, rect.top + rect.height() * 0.02f, rect.width() * 0.34f, spot);
+            spot.setColor(Color.parseColor("#12FFFFFF"));
+            canvas.drawCircle(rect.left + rect.width() * 0.06f, rect.bottom + rect.height() * 0.08f, rect.width() * 0.22f, spot);
+            canvas.restore();
+        }
+
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter colorFilter) { paint.setColorFilter(colorFilter); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 }
