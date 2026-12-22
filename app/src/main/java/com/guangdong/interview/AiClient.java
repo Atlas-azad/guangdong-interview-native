@@ -1,0 +1,51 @@
+package com.guangdong.interview;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+
+public final class AiClient {
+    private AiClient() {}
+    public static String normalizeBase(String raw) {
+        String s = raw == null ? "" : raw.trim(); while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        if (s.endsWith("/chat/completions")) s = s.substring(0, s.length() - "/chat/completions".length());
+        if (s.endsWith("/audio/transcriptions")) s = s.substring(0, s.length() - "/audio/transcriptions".length());
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        try { java.net.URI u = java.net.URI.create(s); if (u.getPath() == null || u.getPath().isEmpty() || "/".equals(u.getPath())) s = s + "/v1"; } catch (Exception ignored) {}
+        return s;
+    }
+    public static boolean isSecureUrl(String raw) { try { java.net.URI u = java.net.URI.create(normalizeBase(raw)); return "https".equalsIgnoreCase(u.getScheme()) && u.getHost() != null && !u.getHost().isEmpty(); } catch (Exception e) { return false; } }
+    public static String chat(String baseUrl, String apiKey, String model, String system, String user, int maxTokens) throws IOException {
+        String endpoint = normalizeBase(baseUrl) + "/chat/completions"; JSONObject body = new JSONObject();
+        try { body.put("model", model); JSONArray messages = new JSONArray(); messages.put(new JSONObject().put("role", "system").put("content", system)); messages.put(new JSONObject().put("role", "user").put("content", user)); body.put("messages", messages); body.put("temperature", 0.3); body.put("max_tokens", maxTokens); body.put("stream", false); } catch (Exception e) { throw new IOException("请求参数错误"); }
+        HttpURLConnection conn = open(endpoint, apiKey, "application/json; charset=utf-8"); conn.setRequestMethod("POST"); conn.setDoOutput(true);
+        DataOutputStream out = new DataOutputStream(conn.getOutputStream()); out.write(body.toString().getBytes(StandardCharsets.UTF_8)); out.flush(); out.close();
+        String response = readResponse(conn);
+        try { JSONArray choices = new JSONObject(response).optJSONArray("choices"); if (choices == null || choices.length() == 0) throw new IOException("模型未返回内容"); return choices.getJSONObject(0).optJSONObject("message").optString("content", ""); } catch (IOException e) { throw e; } catch (Exception e) { throw new IOException("模型响应无法解析"); }
+    }
+    public static String transcribe(File file, String baseUrl, String apiKey, String asrModel) throws IOException {
+        String endpoint = normalizeBase(baseUrl) + "/audio/transcriptions"; String boundary = "----InterviewLocal" + System.currentTimeMillis();
+        HttpURLConnection conn = open(endpoint, apiKey, "multipart/form-data; boundary=" + boundary); conn.setRequestMethod("POST"); conn.setDoOutput(true);
+        DataOutputStream out = new DataOutputStream(conn.getOutputStream()); out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n" + asrModel + "\r\n").getBytes(StandardCharsets.UTF_8));
+        out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"answer.wav\"\r\nContent-Type: audio/wav\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        FileInputStream in = new FileInputStream(file); byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) out.write(buf, 0, n); in.close(); out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8)); out.flush(); out.close();
+        String response = readResponse(conn); try { return new JSONObject(response).optString("text", "").trim(); } catch (Exception e) { throw new IOException("转写结果无法解析"); }
+    }
+    private static HttpURLConnection open(String endpoint, String apiKey, String contentType) throws IOException {
+        if (!isSecureUrl(endpoint)) throw new IOException("仅支持 HTTPS 接口"); HttpURLConnection conn = (HttpURLConnection) new URL(endpoint).openConnection(); conn.setConnectTimeout(15000); conn.setReadTimeout(90000); conn.setRequestProperty("Authorization", "Bearer " + apiKey); conn.setRequestProperty("Content-Type", contentType); conn.setRequestProperty("Accept", "application/json"); return conn;
+    }
+    private static String readResponse(HttpURLConnection conn) throws IOException {
+        int code = conn.getResponseCode(); InputStream is = code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream(); String body = is == null ? "" : streamText(is); conn.disconnect();
+        if (code < 200 || code >= 300) { String brief = body.replaceAll("\\s+", " "); if (brief.length() > 160) brief = brief.substring(0, 160); throw new IOException("服务返回 " + code + (brief.isEmpty() ? "" : "：" + brief)); } return body;
+    }
+    private static String streamText(InputStream is) throws IOException { BufferedReader r = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8)); StringBuilder sb = new StringBuilder(); char[] buf = new char[4096]; int n; while ((n = r.read(buf)) > 0) sb.append(buf, 0, n); r.close(); return sb.toString(); }
+}
