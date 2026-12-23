@@ -314,6 +314,12 @@ public class AnswerActivity extends Activity {
 
     private final Runnable timerRunnable = new Runnable() {
         @Override public void run() {
+            try { tick(); } catch (Throwable t) { android.util.Log.e("YueMianTong", "timer tick", t); }
+            timer.postDelayed(this, 500);
+        }
+
+        private void tick() {
+            if (timerText == null) return;
             long now = System.currentTimeMillis();
             boolean answerRunning = recording || (answerStart > 0 && !answerStopped);
             if (answerRunning) {
@@ -332,7 +338,6 @@ public class AnswerActivity extends Activity {
                 stopRecording();
                 Toast.makeText(AnswerActivity.this, "已达到单题 15 分钟上限，已自动结束录音，请校对转写后提交", Toast.LENGTH_LONG).show();
             }
-            timer.postDelayed(this, 500);
         }
     };
 
@@ -407,39 +412,52 @@ public class AnswerActivity extends Activity {
     }
 
     private void refreshButtons() {
-        if (transcribeBtn == null) return;
-        boolean canTranscribe = audioFile != null && audioFile.exists() && !recording && !transcribing && !submitting;
-        transcribeBtn.setEnabled(canTranscribe);
-        transcribeBtn.setAlpha(canTranscribe ? 1f : 0.5f);
-        recordBtn.setEnabled(!submitting && !transcribing);
-        submitBtn.setEnabled(!submitting && !transcribing);
-        if (transcribing) return;
-        int readyModel = OfflineAsr.getReadyModel(this);
-        boolean offlineReady = readyModel >= 0;
-        boolean supported = OfflineAsr.isDeviceSupported();
-        boolean hasKey = prefs.hasAiKey();
-        if (offlineReady) {
-            transcribeBtn.setText("本地语音转写（离线·" + OfflineAsr.modelTitle(readyModel) + "）");
-            if (transcribeAltBtn != null) {
-                if (hasKey) {
-                    transcribeAltBtn.setText("改用云端 AI 转写（使用已配置 Key，需联网）");
-                    transcribeAltBtn.setVisibility(View.VISIBLE);
-                } else transcribeAltBtn.setVisibility(View.GONE);
+        if (transcribeBtn == null || recordBtn == null || submitBtn == null || prefs == null) return;
+        try {
+            boolean canTranscribe = audioFile != null && audioFile.exists() && !recording && !transcribing && !submitting;
+            transcribeBtn.setEnabled(canTranscribe);
+            transcribeBtn.setAlpha(canTranscribe ? 1f : 0.5f);
+            recordBtn.setEnabled(!submitting && !transcribing);
+            submitBtn.setEnabled(!submitting && !transcribing);
+            if (transcribing) return;
+            int readyModel = OfflineAsr.getReadyModel(this);
+            boolean offlineReady = readyModel >= 0;
+            boolean supported = OfflineAsr.isDeviceSupported();
+            boolean hasKey = prefs.hasAiKey();
+            if (offlineReady) {
+                transcribeBtn.setText("本地语音转写（离线·" + OfflineAsr.modelTitle(readyModel) + "）");
+                if (transcribeAltBtn != null) {
+                    if (hasKey) {
+                        transcribeAltBtn.setText("改用云端 AI 转写（使用已配置 Key，需联网）");
+                        transcribeAltBtn.setVisibility(View.VISIBLE);
+                    } else transcribeAltBtn.setVisibility(View.GONE);
+                }
+            } else if (hasKey) {
+                transcribeBtn.setText("AI 语音转写（云端，可选联网）");
+                if (transcribeAltBtn != null) {
+                    if (supported) {
+                        transcribeAltBtn.setText("下载离线语音模型（78MB / 229MB）");
+                        transcribeAltBtn.setVisibility(View.VISIBLE);
+                    } else transcribeAltBtn.setVisibility(View.GONE);
+                }
+            } else if (supported) {
+                transcribeBtn.setText("离线语音转写（需下载模型）");
+                if (transcribeAltBtn != null) transcribeAltBtn.setVisibility(View.GONE);
+            } else {
+                transcribeBtn.setText("语音转写（需配置云端 Key）");
+                if (transcribeAltBtn != null) transcribeAltBtn.setVisibility(View.GONE);
             }
-        } else if (hasKey) {
-            transcribeBtn.setText("AI 语音转写（云端，可选联网）");
-            if (transcribeAltBtn != null) {
-                if (supported) {
-                    transcribeAltBtn.setText("下载离线语音模型（78MB / 229MB）");
-                    transcribeAltBtn.setVisibility(View.VISIBLE);
-                } else transcribeAltBtn.setVisibility(View.GONE);
-            }
-        } else if (supported) {
-            transcribeBtn.setText("离线语音转写（需下载模型）");
+        } catch (Throwable t) {
+            // 离线模型/Keystore 等本机组件异常不能拖垮整页；降级为手动输入和普通录音。
+            android.util.Log.e("YueMianTong", "refreshButtons fallback", t);
+            try { CrashLog.record(this, "AnswerActivity.refreshButtons", t); } catch (Throwable ignored) {}
+            boolean canTranscribe = audioFile != null && audioFile.exists() && !recording && !transcribing && !submitting;
+            transcribeBtn.setEnabled(canTranscribe);
+            transcribeBtn.setAlpha(canTranscribe ? 1f : 0.5f);
+            transcribeBtn.setText("语音转写");
             if (transcribeAltBtn != null) transcribeAltBtn.setVisibility(View.GONE);
-        } else {
-            transcribeBtn.setText("语音转写（需配置云端 Key）");
-            if (transcribeAltBtn != null) transcribeAltBtn.setVisibility(View.GONE);
+            recordBtn.setEnabled(!submitting && !transcribing);
+            submitBtn.setEnabled(!submitting && !transcribing);
         }
     }
 

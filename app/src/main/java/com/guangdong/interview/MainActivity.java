@@ -2,6 +2,8 @@ package com.guangdong.interview;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -152,9 +154,31 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    private boolean crashDialogShown = false;
+
+    private void showLastCrashIfAny() {
+        if (crashDialogShown) return;
+        final String log = CrashLog.last(this);
+        if (log == null || log.trim().isEmpty()) return;
+        crashDialogShown = true;
+        String shown = log.length() > 1400 ? log.substring(0, 1400) + "…" : log;
+        new AlertDialog.Builder(this)
+                .setTitle("上次启动异常记录")
+                .setMessage(shown)
+                .setPositiveButton("复制错误信息", (d, w) -> {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("粤面通错误信息", log));
+                    Toast.makeText(this, "已复制错误信息", Toast.LENGTH_SHORT).show();
+                    CrashLog.clear(this);
+                })
+                .setNegativeButton("关闭", (d, w) -> CrashLog.clear(this))
+                .show();
+    }
+
     private void applyInitialRoute() {
         if (!ready || routeApplied || !prefs.isPrivacyAccepted()) return;
         routeApplied = true;
+        showLastCrashIfAny();
         Intent latest = getIntent();
         if (latest != null && latest.hasExtra("switch_tab")) applyIntent(latest);
         else switchTab(0);
@@ -1449,7 +1473,7 @@ public class MainActivity extends Activity {
         if (services.getChildCount() > 0) services.removeViewAt(services.getChildCount() - 1);
         addCard(p, services, 14);
 
-        TextView version = Ui.text(this, "粤面通 v2.2.21 · " + store.questionCount() + " 道真题离线内置", 11, Ui.MUTED, false);
+        TextView version = Ui.text(this, "粤面通 v2.2.22 · " + store.questionCount() + " 道真题离线内置", 11, Ui.MUTED, false);
         version.setGravity(Gravity.CENTER);
         p.addView(version);
 
