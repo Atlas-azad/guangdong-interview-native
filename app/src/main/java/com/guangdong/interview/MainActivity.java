@@ -74,8 +74,21 @@ public class MainActivity extends Activity {
     // History state
     private String historyFilter = "";
 
+    private static boolean crashHandlerInstalled = false;
+
+    private void installCrashHandler() {
+        if (crashHandlerInstalled) return;
+        crashHandlerInstalled = true;
+        final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            try { CrashLog.record(getApplicationContext(), "主进程", error); } catch (Throwable ignored) {}
+            if (previous != null) previous.uncaughtException(thread, error);
+        });
+    }
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        installCrashHandler();
         store = DataStore.get(this);
         prefs = new SecurePrefs(this);
         Ui.initWindow(this);
@@ -1436,7 +1449,7 @@ public class MainActivity extends Activity {
         if (services.getChildCount() > 0) services.removeViewAt(services.getChildCount() - 1);
         addCard(p, services, 14);
 
-        TextView version = Ui.text(this, "粤面通 v2.2.20 · " + store.questionCount() + " 道真题离线内置", 11, Ui.MUTED, false);
+        TextView version = Ui.text(this, "粤面通 v2.2.21 · " + store.questionCount() + " 道真题离线内置", 11, Ui.MUTED, false);
         version.setGravity(Gravity.CENTER);
         p.addView(version);
 

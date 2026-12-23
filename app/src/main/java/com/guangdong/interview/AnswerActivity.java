@@ -52,6 +52,16 @@ public class AnswerActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        try {
+            buildContent(state);
+        } catch (Throwable t) {
+            android.util.Log.e("YueMianTong", "AnswerActivity launch failed", t);
+            try { CrashLog.record(this, "AnswerActivity", t); } catch (Throwable ignored) {}
+            showLaunchError(t);
+        }
+    }
+
+    private void buildContent(Bundle state) {
         Ui.initWindow(this);
         store = DataStore.get(this);
         prefs = new SecurePrefs(this);
@@ -242,6 +252,60 @@ public class AnswerActivity extends Activity {
         thinkingStart = System.currentTimeMillis();
         timer.post(timerRunnable);
         refreshButtons();
+    }
+
+    /** 答题页任何初始化异常都在本页给出可读提示并上报，不能再把整个应用带回首页。 */
+    private void showLaunchError(Throwable t) {
+        try {
+            LinearLayout root = new LinearLayout(this);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setBackgroundColor(Ui.BG);
+            root.addView(Ui.topBar(this, "练习页启动提示", true, this::finish));
+            ScrollView sv = new ScrollView(this);
+            LinearLayout page = Ui.page(this);
+            LinearLayout card = Ui.card(this);
+            card.addView(Ui.titleText(this, "练习页没有正常打开", 18, Ui.TEXT));
+            TextView msg = Ui.text(this, "这是本机初始化异常，不是题目或作答内容丢失。请点击下方“复制错误信息”发给开发者，或点“重新进入”再试。", 13, Ui.TEXT_SOFT, false);
+            msg.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 8));
+            card.addView(msg);
+            String detail = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage()) + "\n" + joinStack(t.getStackTrace(), 12);
+            TextView code = Ui.text(this, detail, 11, Ui.MUTED, false);
+            code.setTextIsSelectable(true);
+            card.addView(code);
+            TextView copy = Ui.button(this, "复制错误信息", false);
+            copy.setOnClickListener(v -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("粤面通错误信息", detail));
+                Toast.makeText(this, "已复制错误信息", Toast.LENGTH_SHORT).show();
+            });
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+            clp.topMargin = Ui.dp(this, 12);
+            card.addView(copy, clp);
+            TextView retry = Ui.button(this, "重新进入", true);
+            retry.setOnClickListener(v -> {
+                finish();
+                startActivity(new Intent(this, AnswerActivity.class).putExtras(getIntent()));
+            });
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+            rlp.topMargin = Ui.dp(this, 9);
+            card.addView(retry, rlp);
+            page.addView(card);
+            sv.addView(page);
+            root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+            setContentView(root);
+        } catch (Throwable ignored) {
+            setContentView(Ui.text(this, "练习页启动失败：" + t.getClass().getSimpleName(), 14, Ui.TEXT, false));
+        }
+    }
+
+    private static String joinStack(StackTraceElement[] stack, int limit) {
+        if (stack == null) return "";
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < stack.length && i < limit; i++) {
+            if (i > 0) b.append("\n");
+            b.append(stack[i].toString());
+        }
+        return b.toString();
     }
 
     private int queueSize() {
