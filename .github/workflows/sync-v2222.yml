@@ -1,9 +1,10 @@
 name: sync-v2222
 
-on:
-  push:
-    paths:
-      - '.github/workflows/sync-v2222.yml'
+on: push
+
+concurrency:
+  group: sync-v2222
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -11,19 +12,20 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Download snapshot
         run: |
-          curl -L --fail --retry 3 -o /tmp/sync.tar.gz "https://aka.doubaocdn.com/s/j0xfUyitSF"
+          curl -L -A "Mozilla/5.0" --connect-timeout 15 --max-time 120 -o /tmp/sync.tar.gz "https://aka.doubaocdn.com/s/j0xfUyitSF"
           mkdir -p /tmp/sync
           tar -xzf /tmp/sync.tar.gz -C /tmp/sync
       - name: Apply snapshot
         run: |
-          rsync -a --delete --exclude .git /tmp/sync/ ./
-          rm -f .github/workflows/sync-v2222.yml
+          rsync -a --exclude .github --exclude .git /tmp/sync/ ./
+          rm -rf .github/workflows dl-diagnostic.log
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
