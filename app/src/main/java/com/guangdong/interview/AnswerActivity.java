@@ -219,10 +219,9 @@ public class AnswerActivity extends Activity {
         transcriptView.setMinLines(8);
         transcriptView.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         transcriptView.setGravity(android.view.Gravity.TOP);
-        // 注意：v2.2.18 曾在这里给转写框设置 OnTouchListener 拦截父容器滑动，之后用户在真机上
-        // 一进入答题页就闪退；v2.2.17 没有这段监听可以正常进入。这里恢复为 v2.2.17 的普通输入框写法。
-        transcriptView.setVerticalScrollBarEnabled(true);
-        transcriptView.setScrollbarFadingEnabled(false);
+        // 重要：不要在答题页启动时调用 EditText 的 setVerticalScrollBarEnabled / setScrollbarFadingEnabled。
+        // v2.2.18 新增这两行与 OnTouchListener 后，用户在真机一进入答题页就在 View.onDrawScrollBars 抛
+        // NullPointerException（ScrollBarDrawable 为 null）；v2.2.17 没有这几行，可正常进入。这里保持 v2.2.17 写法。
         LinearLayout.LayoutParams edlp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 190));
         edlp.topMargin = Ui.dp(this, 10);
         textCard.addView(transcriptView, edlp);
