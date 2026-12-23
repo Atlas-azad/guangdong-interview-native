@@ -251,7 +251,7 @@ public class SearchActivity extends Activity {
         metaText.setEllipsize(TextUtils.TruncateAt.END);
         footer.addView(metaText, new LinearLayout.LayoutParams(0, -2, 1));
         TextView practice = Ui.smallButton(this, "去练习", true);
-        practice.setOnClickListener(v -> startActivity(new Intent(this, AnswerActivity.class).putExtra("qid", q.id).putExtra("mode", "single")));
+        practice.setOnClickListener(v -> LaunchGuard.openAnswer(this, new Intent(this, AnswerActivity.class).putExtra("qid", q.id).putExtra("mode", "single")));
         footer.addView(practice);
         c.addView(footer);
         c.setOnClickListener(v -> startActivity(new Intent(this, QuestionDetailActivity.class).putExtra("qid", q.id)));

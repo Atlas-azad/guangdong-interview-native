@@ -166,7 +166,7 @@ public class WrongBookActivity extends Activity {
         detail.setOnClickListener(v -> startActivity(new Intent(this, QuestionDetailActivity.class).putExtra("qid", q.id)));
         actions.addView(detail, new LinearLayout.LayoutParams(Ui.dp(this, 82), -2));
         TextView practice = Ui.smallButton(this, "重练", true);
-        practice.setOnClickListener(v -> startActivity(new Intent(this, AnswerActivity.class).putExtra("qid", q.id).putExtra("mode", "single")));
+        practice.setOnClickListener(v -> LaunchGuard.openAnswer(this, new Intent(this, AnswerActivity.class).putExtra("qid", q.id).putExtra("mode", "single")));
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.dp(this, 82), -2);
         plp.leftMargin = Ui.dp(this, 8);
         actions.addView(practice, plp);

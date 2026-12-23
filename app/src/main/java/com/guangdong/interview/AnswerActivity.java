@@ -38,8 +38,8 @@ public class AnswerActivity extends Activity {
 
     private TextView timerText, statusText, recordBtn, transcribeBtn, transcribeAltBtn, submitBtn;
     private EditText transcriptView;
-    private final Handler timer = new Handler(Looper.getMainLooper());
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private Handler timer;
+    private ExecutorService io;
     private long thinkingStart = 0, answerStart = 0;
     private int thinkingSec = 0, answerSec = 0;
     private boolean recording = false, answerStopped = false, transcribing = false, submitting = false;
@@ -53,11 +53,16 @@ public class AnswerActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         try {
+            CrashLog.stage(this, "答题页：onCreate 开始");
+            timer = new Handler(Looper.getMainLooper());
+            io = Executors.newSingleThreadExecutor();
             buildContent(state);
+            CrashLog.stage(this, "答题页：界面构建完成");
         } catch (Throwable t) {
             android.util.Log.e("YueMianTong", "AnswerActivity launch failed", t);
-            try { CrashLog.record(this, "AnswerActivity", t); } catch (Throwable ignored) {}
+            try { CrashLog.record(this, "AnswerActivity.onCreate", t); } catch (Throwable ignored) {}
             showLaunchError(t);
+            CrashLog.stage(this, "答题页：已显示启动提示");
         }
     }
 
@@ -740,22 +745,30 @@ public class AnswerActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        resumed = true;
-        if (pendingNext != null && !isFinishing() && !isDestroyed()) {
-            Intent next = pendingNext;
-            boolean finishAfter = pendingFinish;
-            pendingNext = null;
-            pendingFinish = false;
-            startActivity(next);
-            if (finishAfter) finish();
-            return;
+        try {
+            resumed = true;
+            if (pendingNext != null && !isFinishing() && !isDestroyed()) {
+                Intent next = pendingNext;
+                boolean finishAfter = pendingFinish;
+                pendingNext = null;
+                pendingFinish = false;
+                startActivity(next);
+                if (finishAfter) finish();
+                return;
+            }
+            if (transcribeBtn != null) refreshButtons();
+            CrashLog.stage(this, "答题页：已显示（onResume 完成）");
+        } catch (Throwable t) {
+            android.util.Log.e("YueMianTong", "AnswerActivity resume failed", t);
+            try { CrashLog.record(this, "AnswerActivity.onResume", t); } catch (Throwable ignored) {}
+            try { showLaunchError(t); } catch (Throwable ignored) {}
         }
-        if (transcribeBtn != null) refreshButtons();
     }
 
     @Override protected void onPause() {
         super.onPause();
         resumed = false;
+        CrashLog.clearStage(this);
     }
 
     @Override protected void onStop() {
@@ -765,12 +778,12 @@ public class AnswerActivity extends Activity {
 
     @Override protected void onDestroy() {
         super.onDestroy();
-        timer.removeCallbacksAndMessages(null);
+        if (timer != null) timer.removeCallbacksAndMessages(null);
         if (recorder != null && recording) {
             try { recorder.cancel(); } catch (Exception ignored) {}
         }
         recorder = null;
         recording = false;
-        io.shutdownNow();
+        if (io != null) io.shutdownNow();
     }
 }

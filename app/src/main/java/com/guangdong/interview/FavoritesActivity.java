@@ -188,7 +188,7 @@ public class FavoritesActivity extends Activity {
         c.addView(row1);
 
         TextView practice = Ui.button(this, "开始练习", true);
-        practice.setOnClickListener(v -> startActivity(new Intent(this, AnswerActivity.class).putExtra("qid", q.id).putExtra("mode", "single")));
+        practice.setOnClickListener(v -> LaunchGuard.openAnswer(this, new Intent(this, AnswerActivity.class).putExtra("qid", q.id).putExtra("mode", "single")));
         c.addView(practice, Ui.lpMargins(-1, -2, 0, Ui.dp(this, 9), 0, 0));
 
         c.setOnClickListener(v -> startActivity(new Intent(this, QuestionDetailActivity.class).putExtra("qid", q.id)));

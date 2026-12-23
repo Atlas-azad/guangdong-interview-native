@@ -159,19 +159,25 @@ public class MainActivity extends Activity {
     private void showLastCrashIfAny() {
         if (crashDialogShown) return;
         final String log = CrashLog.last(this);
-        if (log == null || log.trim().isEmpty()) return;
+        final String stage = CrashLog.stage(this);
+        boolean hasLog = log != null && !log.trim().isEmpty();
+        boolean hasStage = stage != null && !stage.trim().isEmpty();
+        if (!hasLog && !hasStage) return;
         crashDialogShown = true;
-        String shown = log.length() > 1400 ? log.substring(0, 1400) + "…" : log;
+        String full = hasLog ? log : ("上次打开答题页时进程被中断，未捕获到 Java 异常。\n最后阶段：" + stage + "\n请复制以下信息发给开发者。");
+        final String copyText = full;
+        String shown = full.length() > 1400 ? full.substring(0, 1400) + "…" : full;
         new AlertDialog.Builder(this)
-                .setTitle("上次启动异常记录")
+                .setTitle(hasLog ? "上次启动异常记录" : "上次打开练习页中断记录")
                 .setMessage(shown)
                 .setPositiveButton("复制错误信息", (d, w) -> {
                     ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("粤面通错误信息", log));
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("粤面通错误信息", copyText));
                     Toast.makeText(this, "已复制错误信息", Toast.LENGTH_SHORT).show();
                     CrashLog.clear(this);
+                    CrashLog.clearStage(this);
                 })
-                .setNegativeButton("关闭", (d, w) -> CrashLog.clear(this))
+                .setNegativeButton("关闭", (d, w) -> { CrashLog.clear(this); CrashLog.clearStage(this); })
                 .show();
     }
 
@@ -1473,7 +1479,7 @@ public class MainActivity extends Activity {
         if (services.getChildCount() > 0) services.removeViewAt(services.getChildCount() - 1);
         addCard(p, services, 14);
 
-        TextView version = Ui.text(this, "粤面通 v2.2.22 · " + store.questionCount() + " 道真题离线内置", 11, Ui.MUTED, false);
+        TextView version = Ui.text(this, "粤面通 v2.2.23 · " + store.questionCount() + " 道真题离线内置", 11, Ui.MUTED, false);
         version.setGravity(Gravity.CENTER);
         p.addView(version);
 
@@ -1531,7 +1537,7 @@ public class MainActivity extends Activity {
             return;
         }
         homeDirty = true;
-        startActivity(new Intent(this, AnswerActivity.class).putExtra("qid", qid).putExtra("mode", mode));
+        LaunchGuard.openAnswer(this, new Intent(this, AnswerActivity.class).putExtra("qid", qid).putExtra("mode", mode));
     }
 
     private void startMockFiltered(String province, String examType, String category, String year, int count) {
@@ -1550,7 +1556,7 @@ public class MainActivity extends Activity {
                 .putExtra("queue", ids.toString())
                 .putExtra("index", 0)
                 .putExtra("session_id", sessionId);
-        startActivity(i);
+        LaunchGuard.openAnswer(this, i);
     }
 
     private void startExamFiltered(String province, String examType, String category, String year, int count) {
@@ -1570,7 +1576,7 @@ public class MainActivity extends Activity {
                 .putExtra("index", 0)
                 .putExtra("records", "[]")
                 .putExtra("session_id", sessionId);
-        startActivity(i);
+        LaunchGuard.openAnswer(this, i);
     }
 
     @Override protected void onDestroy() {

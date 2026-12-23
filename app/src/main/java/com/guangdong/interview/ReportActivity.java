@@ -258,8 +258,7 @@ public class ReportActivity extends Activity {
             next.setOnClickListener(v -> {
                 Intent i = new Intent(this, AnswerActivity.class).putExtra("qid", nid).putExtra("mode", "mock").putExtra("queue", queueJson).putExtra("index", index + 1);
                 if (!sessionId.isEmpty()) i.putExtra("session_id", sessionId);
-                startActivity(i);
-                finish();
+                if (LaunchGuard.openAnswer(this, i)) finish();
             });
             addBottom(p, next, 8);
         }
@@ -269,8 +268,7 @@ public class ReportActivity extends Activity {
             addBottom(p, detail, 8);
             TextView again = Ui.button(this, "再练一次这道题", false);
             again.setOnClickListener(v -> {
-                startActivity(new Intent(this, AnswerActivity.class).putExtra("qid", attempt.questionId).putExtra("mode", "single"));
-                finish();
+                if (LaunchGuard.openAnswer(this, new Intent(this, AnswerActivity.class).putExtra("qid", attempt.questionId).putExtra("mode", "single"))) finish();
             });
             addBottom(p, again, 8);
         } else {

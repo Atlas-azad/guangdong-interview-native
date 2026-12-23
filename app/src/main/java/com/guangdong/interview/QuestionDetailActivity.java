@@ -118,7 +118,7 @@ public class QuestionDetailActivity extends Activity {
         actionRow.addView(favBtn, new LinearLayout.LayoutParams(Ui.dp(this, 116), -2));
 
         TextView practice = Ui.button(this, "开始单题练习", true);
-        practice.setOnClickListener(v -> startActivity(new Intent(this, AnswerActivity.class).putExtra("qid", q.id).putExtra("mode", "single")));
+        practice.setOnClickListener(v -> LaunchGuard.openAnswer(this, new Intent(this, AnswerActivity.class).putExtra("qid", q.id).putExtra("mode", "single")));
         LinearLayout.LayoutParams practiceLp = new LinearLayout.LayoutParams(0, -2, 1);
         practiceLp.leftMargin = Ui.dp(this, 10);
         actionRow.addView(practice, practiceLp);
