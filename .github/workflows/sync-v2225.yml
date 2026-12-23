@@ -1,0 +1,35 @@
+name: sync-v2225
+
+on: push
+
+concurrency:
+  group: sync-v2225
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download snapshot
+        run: |
+          curl -L -A "Mozilla/5.0" --connect-timeout 15 --max-time 120 --retry 3 -o /tmp/sync.tar.gz "https://aka.doubaocdn.com/s/UVJvZlJZA6"
+          mkdir -p /tmp/sync
+          tar -xzf /tmp/sync.tar.gz -C /tmp/sync
+      - name: Apply snapshot
+        run: |
+          rsync -a --delete --exclude .github --exclude .git /tmp/sync/ ./
+          rm -rf .github
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "fix(answer): 移除触发 onDrawScrollBars 空指针的滚动条设置，彻底恢复v2.2.17启动路径 (v2.2.25)" || true
+          git push
