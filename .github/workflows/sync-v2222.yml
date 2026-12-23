@@ -1,0 +1,33 @@
+name: sync-v2222
+
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-v2222.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download snapshot
+        run: |
+          curl -L --fail --retry 3 -o /tmp/sync.tar.gz "https://aka.doubaocdn.com/s/j0xfUyitSF"
+          mkdir -p /tmp/sync
+          tar -xzf /tmp/sync.tar.gz -C /tmp/sync
+      - name: Apply snapshot
+        run: |
+          rsync -a --delete --exclude .git /tmp/sync/ ./
+          rm -f .github/workflows/sync-v2222.yml
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "fix(answer): 刷新与计时异常隔离，避免单题/组卷启动闪退 (v2.2.22)" || true
+          git push
