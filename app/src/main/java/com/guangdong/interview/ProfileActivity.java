@@ -130,7 +130,7 @@ public class ProfileActivity extends Activity {
                 LinearLayout col = new LinearLayout(this);
                 col.setOrientation(LinearLayout.VERTICAL);
                 col.setPadding(Ui.dp(this, 10), 0, 0, 0);
-                String mode = "mock".equals(a.mode) ? "整套模拟" : "单题练习";
+                String mode = "exam".equals(a.mode) ? "全真模拟" : "mock".equals(a.mode) ? "整套模拟" : "continue".equals(a.mode) ? "继续练习" : "单题练习";
                 col.addView(Ui.text(this, mode + " · " + a.totalScore + " 分", 11, Ui.BLUE, true));
                 TextView t = Ui.text(this, a.title, 13, Ui.TEXT, true);
                 t.setMaxLines(1);
@@ -146,6 +146,24 @@ public class ProfileActivity extends Activity {
             }
         }
         addBottom(p, recent, 12);
+
+        // 我的收藏
+        LinearLayout favCard = Ui.card(this);
+        favCard.setOrientation(LinearLayout.HORIZONTAL);
+        favCard.setGravity(Gravity.CENTER_VERTICAL);
+        favCard.setPadding(Ui.dp(this, 14), Ui.dp(this, 13), Ui.dp(this, 14), Ui.dp(this, 13));
+        favCard.addView(Ui.iconTile(this, R.drawable.ic_star, Ui.ORANGE_LIGHT, Ui.ORANGE, 38, 11));
+        LinearLayout favTexts = new LinearLayout(this);
+        favTexts.setOrientation(LinearLayout.VERTICAL);
+        favTexts.setPadding(Ui.dp(this, 11), 0, 0, 0);
+        favTexts.addView(Ui.titleText(this, "我的收藏", 15, Ui.TEXT));
+        TextView favSub = Ui.text(this, "已收藏 " + store.favoriteCount() + " 道题", 11, Ui.MUTED, false);
+        favSub.setPadding(0, Ui.dp(this, 2), 0, 0);
+        favTexts.addView(favSub);
+        favCard.addView(favTexts, new LinearLayout.LayoutParams(0, -2, 1));
+        favCard.addView(Ui.icon(this, R.drawable.ic_chevron_right, 18, Color.parseColor("#94A3B8")));
+        favCard.setOnClickListener(v -> startActivity(new Intent(this, FavoritesActivity.class)));
+        addBottom(p, favCard, 12);
 
         TextView all = Ui.button(this, "查看全部练习记录", true);
         all.setOnClickListener(v -> {

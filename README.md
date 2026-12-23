@@ -4,30 +4,36 @@
   <img src="docs/logo.png" width="128" alt="粤面通应用图标">
 </p>
 
-广东公务员、事业单位面试备考 Android 应用。题库、解析、搜索、练习记录与本地评分均内置在安装包中，离线可用；AI 评分和语音转写为可选能力，由用户自行配置服务商与 API Key。
+广东公务员、事业单位面试备考 Android 应用。题库、解析、搜索、练习记录与本地评分均内置在安装包中，离线可用；可另选下载标准版 78MB 或高精度版 229MB 的离线语音模型，实现断网转写；AI 评分和云端语音转写为可选能力，由用户自行配置服务商与 API Key。
 
 ## 功能
 
-- 内置 1609 道结构化面试真题及四段式解析：审题分析、答题思路、参考答案、亮点与易失分点
-- 首页：地区切换、考试类型筛选、3 题组卷、题型分类、学习数据条与题目列表
+- 内置 1841 道广东结构化面试真题及四段式解析（已清除批量模板题，每题的答案、解析、思路、亮点均独立撰写）：审题分析、答题思路、参考答案、亮点与易失分点
+- 首页：今日学习计划进度卡、地区切换、考试类型筛选、3 题组卷、备考工具区、题型分类、学习数据条与快捷入口
 - 题库：考试类型标签、地区 / 题型 / 年份筛选与关键词搜索
 - 真题搜索：按题干、材料或句子检索全部题库，按相关度排序并高亮匹配片段
 - 广东真题：按年份查看广东历年真题，考试类型筛选
-- 题目详情：材料、参考要点、四段式解析与 9 维度评分标准
-- 单题练习与整套 3 题模拟，麦克风录音、AI 转写（可选联网）
+- 题目详情：材料、可折叠参考要点、默认折叠的四段式解析与 9 维度评分标准
+- 题目收藏：一键收藏好题或好解析；收藏夹支持个人笔记、分组（待背 / 已掌握 / 考前再看）与分组筛选
+- 错题本：评分低于 60 分自动收录，也可在题目详情手动加入；重练达到 75 分连续 2 次自动移出，支持按题型筛选与重练
+- 全真模拟（考场模式）：按筛选抽 3 题，每题提交后直接进入下一题，不显示分数与解析；交卷后统一生成平均分与逐题报告
+- 每日学习计划：每日题量 3—20 题可选、连续打卡天数、目标考试倒计时，以及本地每日练习提醒（可设时间，重启后自动恢复）
+- 答题框架与考前速背：8 张可展开框架卡（综合分析、组织管理、应急应变、人际关系、情景模拟、广东无领导、考前 10 分钟），支持星标收藏与只看收藏
+- 本地备份与恢复：通过系统文件选择器导出 / 导入 JSON，备份收藏、笔记分组、错题本、练习记录、学习计划与框架星标；不包含 API Key 与录音文件
+- 单题练习与整套 3 题模拟，麦克风录音；离线语音转写（两档可选：标准版 Paraformer 约 78MB；高精度版 SenseVoice 约 229MB，识别更准并自动带标点；下载后断网可用、不上传），并可选用云端 AI 转写（用户自带 Key）
 - 本地 9 维度规则评分，无需联网；评分报告包含维度明细、要点覆盖、失分定位与改进建议
 - 记录：练习场次、平均分、最高分、单题 / 整套模拟筛选与历史复盘
-- 我的：学习数据、最近练习、备考指南、关于应用、隐私政策与本地记录管理
+- 我的：学习数据、错题本、每日学习计划、答题框架、收藏与笔记、本地备份与恢复、备考指南、关于应用、隐私政策与本地记录管理
 - 首次启动隐私确认，应用内提供完整隐私说明
 - Android Keystore AES-GCM 加密保存 API Key
 
 ## 技术栈
 
 - Android 原生 Java，最低 Android 8.0（API 26），目标 Android 14（API 34）
-- 原生 Activity 与 View 体系，不使用 WebView、Gradle 或第三方运行时依赖
+- 原生 Activity 与 View 体系，不使用 WebView、Gradle；离线识别集成 sherpa-onnx（Apache 2.0）+ ONNX Runtime（MIT），模型支持 Paraformer（Apache 2.0）与 SenseVoice（MIT），支持 arm64-v8a 与 armeabi-v7a
 - 内置题库：`app/src/main/assets/questions.json`
 - 本地存储：SQLite + SharedPreferences
-- 网络能力：`HttpURLConnection`，仅用于用户主动开启的 AI 功能
+- 网络能力：`HttpURLConnection` 仅用于用户主动开启的 AI 功能；系统 `DownloadManager` 仅用于用户点击下载离线语音模型（仅 Wi-Fi）
 
 ## 目录结构
 
@@ -36,18 +42,30 @@ app/src/main/
 ├── AndroidManifest.xml
 ├── assets/
 │   ├── questions.json          # 离线题库与参考解析
-│   └── privacy_policy.txt      # 应用内隐私说明
+│   ├── privacy_policy.txt      # 应用内隐私说明
+│   └── asr/                    # 两档离线识别词表与 Apache 2.0 / MIT 许可说明
 ├── java/com/guangdong/interview/
-│   ├── MainActivity.java       # 练习、题库、模考、记录、我的
+│   ├── MainActivity.java       # 首页、题库、模考、记录、我的
 │   ├── SearchActivity.java     # 真题全文搜索与高亮
 │   ├── GuangdongActivity.java  # 广东历年真题（按年份）
 │   ├── ProfileActivity.java    # 个人资料与学习数据
 │   ├── GuideActivity.java      # 备考指南与评分标准
 │   ├── AboutActivity.java      # 关于应用
 │   ├── QuestionDetailActivity.java
-│   ├── AnswerActivity.java     # 计时、录音、转写、提交评分
+│   ├── FavoritesActivity.java  # 我的收藏（笔记与分组）
+│   ├── WrongBookActivity.java  # 错题本
+│   ├── PlanActivity.java       # 每日学习计划与考试倒计时
+│   ├── StudyPlan.java          # 计划偏好、打卡与提醒调度
+│   ├── StudyReminderReceiver.java # 每日提醒通知
+│   ├── BootReceiver.java       # 开机恢复提醒
+│   ├── FrameworkActivity.java  # 答题框架与考前速背
+│   ├── BackupActivity.java     # 本地备份与恢复
+│   ├── ExamReportActivity.java # 全真模拟交卷报告
+│   ├── AnswerActivity.java     # 计时、录音、转写、提交评分（含考场模式）
 │   ├── ReportActivity.java     # 评分报告
-│   ├── SettingsActivity.java   # 模型与 AI 配置
+│   ├── SettingsActivity.java   # 离线语音包与 AI 配置
+│   ├── OfflineAsr.java         # 离线模型下载、校验与删除管理
+│   ├── OfflineAsrEngine.java   # 本地 Paraformer 离线转写与长音频分段
 │   ├── PrivacyActivity.java
 │   ├── DataStore.java          # 题库加载、筛选搜索与 SQLite 记录
 │   ├── Evaluator.java          # 本地规则评分与 AI 评分解析
@@ -57,6 +75,8 @@ app/src/main/
 │   ├── Models.java
 │   └── Ui.java
 └── res/                        # 主题、颜色与应用图标
+libs/                           # sherpa-onnx Java API 与 Kotlin 运行时
+app/src/main/jniLibs/           # arm64-v8a / armeabi-v7a 原生识别库
 docs/logo.png                   # 应用图标母版
 scripts/build.sh                # Android SDK 命令行构建脚本
 ```
@@ -89,11 +109,12 @@ bash scripts/build.sh
 ## 数据与隐私
 
 - 题库、解析、练习记录均保存在本机，应用不依赖开发者服务器。
-- AI 评分和语音转写默认关闭，仅在用户配置并主动使用后，将相关内容发送至用户选择的服务商。
+- 离线语音模型（标准版约 78MB / 高精度版约 229MB）仅在用户点击下载后从 Hugging Face 或其镜像获取，模型与录音保存在应用专属目录，可随时删除；转写全程不联网、不上传。
+- AI 评分默认关闭；云端 AI 评分与转写仅在用户配置 Key 并主动触发后，将相关内容发送至用户选择的服务商。
 - 完整说明见 `app/src/main/assets/privacy_policy.txt`。
 
 ## 说明
 
 题目与参考解析用于学习备考，不代表任何考试机构或招录单位的立场；AI 评分结果仅供参考。
 
-当前版本：2.2.1（versionCode 6），完成全页面 UI 适配与图标按钮精修。
+当前版本：2.2.20（versionCode 25）。① 题库调整为 1841 道纯广东真题：删除 294 道国考及外省残留题，新增 74 道 2026 年广东省事业单位统考真题（珠海金湾、汕尾、清远佛冈、汕头、佛山、汕头金平、湛江吴川、潮州饶平、广州海珠、省级监狱、韶关武江、广州白云、广州荔湾、广州番禺、深圳光明/宝安/罗湖/坪山、河源和平/龙川、韶关新丰/曲江、惠州博罗/市直、揭阳等），逐题独立撰写解析、思路、答案与亮点；全库题干无重复、四字段均唯一；② 2020 年以来真题共 850 道，其中 2024 年 135 道、2025 年 129 道、2026 年 172 道；③ 保留转写框滚动修复、本地规则评分提醒与硅基流动邀请链接、离线语音模型资料库直链；④ 工程中不留题库清洗报告和旧题库备份。

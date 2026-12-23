@@ -3,12 +3,16 @@ package com.guangdong.interview;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
@@ -16,6 +20,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import org.json.JSONArray;
 
 import java.io.File;
 import java.io.IOException;
@@ -27,16 +33,20 @@ public class AnswerActivity extends Activity {
     private DataStore store;
     private SecurePrefs prefs;
     private Models.Question q;
-    private String mode = "single", queueJson = "", sessionId = "";
+    private String mode = "single", queueJson = "", sessionId = "", recordsJson = "";
     private int index = 0;
 
-    private TextView timerText, statusText, recordBtn, transcribeBtn, submitBtn;
+    private TextView timerText, statusText, recordBtn, transcribeBtn, transcribeAltBtn, submitBtn;
     private EditText transcriptView;
     private final Handler timer = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private long thinkingStart = 0, answerStart = 0;
     private int thinkingSec = 0, answerSec = 0;
     private boolean recording = false, answerStopped = false, transcribing = false, submitting = false;
+    private boolean limitWarned = false;
+    private boolean resumed = false;
+    private Intent pendingNext;
+    private boolean pendingFinish = false;
     private Recorder recorder;
     private File audioFile;
 
@@ -54,12 +64,16 @@ public class AnswerActivity extends Activity {
         index = getIntent().getIntExtra("index", 0);
         sessionId = getIntent().getStringExtra("session_id");
         if (sessionId == null) sessionId = "";
+        recordsJson = getIntent().getStringExtra("records");
+        if (recordsJson == null) recordsJson = "";
         q = store.question(qid);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
-        String barTitle = "mock".equals(mode) && !queueJson.isEmpty() ? "全真模考 · " + (index + 1) + "/" + queueSize() : "single".equals(mode) ? "单题练习" : "继续练习";
+        String barTitle = "exam".equals(mode) && !queueJson.isEmpty() ? "全真模拟 · " + (index + 1) + "/" + queueSize()
+                : "mock".equals(mode) && !queueJson.isEmpty() ? "全真模考 · " + (index + 1) + "/" + queueSize()
+                : "single".equals(mode) ? "单题练习" : "继续练习";
         root.addView(Ui.topBar(this, barTitle, true, this::confirmExit));
 
         if (q == null) {
@@ -78,7 +92,7 @@ public class AnswerActivity extends Activity {
         // 题目卡
         LinearLayout qCard = Ui.card(this);
         String pos = "";
-        if ("mock".equals(mode) && !queueJson.isEmpty()) {
+        if (("mock".equals(mode) || "exam".equals(mode)) && !queueJson.isEmpty()) {
             int total = queueSize();
             pos = "第 " + (index + 1) + " / " + total + " 题";
             LinearLayout prog = new LinearLayout(this);
@@ -123,6 +137,19 @@ public class AnswerActivity extends Activity {
         qCard.addView(refHint);
         page.addView(qCard, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 12)));
 
+        if ("exam".equals(mode) && !queueJson.isEmpty()) {
+            LinearLayout examTip = Ui.softCard(this);
+            examTip.setOrientation(LinearLayout.HORIZONTAL);
+            examTip.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            examTip.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+            examTip.addView(Ui.icon(this, R.drawable.ic_info, 17, Ui.BLUE));
+            TextView et = Ui.text(this, "全真考场模式：本题提交后直接进入下一题，不显示分数和解析；全部答完统一交卷、统一看解析。", 12, Ui.TEXT_SOFT, false);
+            et.setLineSpacing(Ui.dp(this, 4), 1f);
+            et.setPadding(Ui.dp(this, 8), 0, 0, 0);
+            examTip.addView(et, new LinearLayout.LayoutParams(0, -2, 1));
+            page.addView(examTip, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 12)));
+        }
+
         // 计时与录音
         LinearLayout recCard = Ui.card(this);
         LinearLayout timerHead = new LinearLayout(this);
@@ -153,13 +180,19 @@ public class AnswerActivity extends Activity {
         recordBtn.setOnClickListener(v -> toggleRecording());
         recCard.addView(recordBtn);
 
-        transcribeBtn = Ui.button(this, "AI 语音转写（可选联网）", false);
-        transcribeBtn.setOnClickListener(v -> doTranscribe());
+        transcribeBtn = Ui.button(this, "语音转写", false);
+        transcribeBtn.setOnClickListener(v -> onTranscribeClicked());
         LinearLayout.LayoutParams trp = new LinearLayout.LayoutParams(-1, -2);
         trp.topMargin = Ui.dp(this, 9);
         recCard.addView(transcribeBtn, trp);
+        transcribeAltBtn = Ui.button(this, "下载离线语音模型", false);
+        transcribeAltBtn.setVisibility(View.GONE);
+        transcribeAltBtn.setOnClickListener(v -> onTranscribeAltClicked());
+        LinearLayout.LayoutParams altp = new LinearLayout.LayoutParams(-1, -2);
+        altp.topMargin = Ui.dp(this, 8);
+        recCard.addView(transcribeAltBtn, altp);
 
-        TextView privacyTip = Ui.text(this, "录音仅保存在手机应用目录；只有你点击 AI 转写时才会上传给你配置的服务商。未配置 Key 可直接手动输入作答文字。", 11.5f, Ui.MUTED, false);
+        TextView privacyTip = Ui.text(this, "录音仅保存在手机应用目录。离线转写使用下载到本机的模型，不联网、不上传；只有你点击云端 AI 转写，或在设置中开启 AI 评分后提交时，才会把录音或作答文字发送给你配置的服务商。无需 Key 也可手动输入作答文字。", 11.5f, Ui.MUTED, false);
         privacyTip.setPadding(Ui.dp(this, 2), Ui.dp(this, 10), Ui.dp(this, 2), 0);
         privacyTip.setLineSpacing(Ui.dp(this, 4), 1f);
         recCard.addView(privacyTip);
@@ -168,10 +201,22 @@ public class AnswerActivity extends Activity {
         // 转写输入
         LinearLayout textCard = Ui.card(this);
         textCard.addView(Ui.text(this, "作答转写（可校对修改）", 15, Ui.TEXT, true));
-        transcriptView = Ui.input(this, "录音后点击 AI 转写，或直接输入/粘贴你的作答文字…", 8);
+        transcriptView = Ui.input(this, "录音后点击语音转写，或直接输入/粘贴你的作答文字…", 8);
         transcriptView.setMinLines(8);
         transcriptView.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         transcriptView.setGravity(android.view.Gravity.TOP);
+        // 转写框在可滚动页面里，必须让它自己优先处理上下滑动，否则文字超出后无法滚动查看。
+        transcriptView.setVerticalScrollBarEnabled(true);
+        transcriptView.setScrollbarFadingEnabled(false);
+        transcriptView.setOnTouchListener((v, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
+                if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(false);
+            }
+            return false;
+        });
         LinearLayout.LayoutParams edlp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 190));
         edlp.topMargin = Ui.dp(this, 10);
         textCard.addView(transcriptView, edlp);
@@ -185,7 +230,9 @@ public class AnswerActivity extends Activity {
         bottom.setBackgroundColor(Color.WHITE);
         bottom.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 12));
         bottom.setElevation(Ui.dp(this, 8));
-        submitBtn = Ui.button(this, "提交评分", true);
+        boolean isExam = "exam".equals(mode) && !queueJson.isEmpty();
+        String submitLabel = isExam ? (index + 1 < queueSize() ? "提交本题 · 进入下一题" : "提交本题 · 交卷") : "提交评分";
+        submitBtn = Ui.button(this, submitLabel, true);
         submitBtn.setOnClickListener(v -> submit());
         bottom.addView(submitBtn);
         root.addView(bottom);
@@ -204,16 +251,23 @@ public class AnswerActivity extends Activity {
     private final Runnable timerRunnable = new Runnable() {
         @Override public void run() {
             long now = System.currentTimeMillis();
-            if (recording || (answerStart > 0 && !answerStopped)) {
+            boolean answerRunning = recording || (answerStart > 0 && !answerStopped);
+            if (answerRunning) {
                 answerSec = (int) ((now - answerStart) / 1000);
             } else if (answerStart == 0) {
                 thinkingSec = (int) ((now - thinkingStart) / 1000);
             }
-            int showSec = (recording || (answerStart > 0 && !answerStopped)) ? answerSec : (answerStart == 0 ? thinkingSec : thinkingSec);
-            String prefix = (recording || (answerStart > 0 && !answerStopped)) ? "作答 " : "思考 ";
-            if (answerStart > 0) prefix = "作答 ";
-            if (answerStopped) prefix = "已作答 ";
-            timerText.setText(prefix + clock(recording || (answerStart > 0 && !answerStopped) ? answerSec : (answerStart > 0 ? answerSec : thinkingSec)));
+            String prefix = answerStopped ? "已作答 " : (answerRunning ? "作答 " : "思考 ");
+            timerText.setText(prefix + clock(answerRunning ? answerSec : (answerStart > 0 ? answerSec : thinkingSec)));
+            if (answerRunning && !limitWarned && answerSec >= 300) {
+                limitWarned = true;
+                Toast.makeText(AnswerActivity.this, "已超过单题建议时长 5 分钟，建议尽快结束并提交，超时会影响节奏评分", Toast.LENGTH_LONG).show();
+                if (statusText != null && !submitting) statusText.setText("已超过单题建议时长 5 分钟，可继续作答；超时会在节奏维度扣分。");
+            }
+            if (recording && answerSec >= 900) {
+                stopRecording();
+                Toast.makeText(AnswerActivity.this, "已达到单题 15 分钟上限，已自动结束录音，请校对转写后提交", Toast.LENGTH_LONG).show();
+            }
             timer.postDelayed(this, 500);
         }
     };
@@ -246,12 +300,11 @@ public class AnswerActivity extends Activity {
 
     private void startRecording() {
         try {
-            if (audioFile.exists()) //noinspection ResultOfMethodCallIgnored
-                audioFile.delete();
             recorder = new Recorder(audioFile);
             recorder.start();
             recording = true;
             answerStopped = false;
+            limitWarned = false;
             if (answerStart == 0) thinkingSec = (int) ((System.currentTimeMillis() - thinkingStart) / 1000);
             answerStart = System.currentTimeMillis();
             answerSec = 0;
@@ -261,19 +314,29 @@ public class AnswerActivity extends Activity {
             refreshButtons();
         } catch (Exception e) {
             recording = false;
-            Toast.makeText(this, "无法开始录音：" + e.getMessage(), Toast.LENGTH_LONG).show();
+            if (recorder != null) {
+                try { recorder.cancel(); } catch (Exception ignored) {}
+                recorder = null;
+            }
+            String reason = e.getMessage() == null ? "麦克风不可用或权限被占用" : e.getMessage();
+            Toast.makeText(this, "无法开始录音：" + reason, Toast.LENGTH_LONG).show();
+            if (statusText != null) statusText.setText("无法开始录音，可直接在下方输入作答文字后提交。");
+            refreshButtons();
         }
     }
 
     private void stopRecording() {
         if (!recording) return;
-        answerSec = Math.max(1, (int) ((System.currentTimeMillis() - answerStart) / 1000));
-        int dur = recorder == null ? answerSec : recorder.stop();
-        if (dur > 0) answerSec = dur;
+        int elapsed = Math.max(1, (int) ((System.currentTimeMillis() - answerStart) / 1000));
+        int dur;
+        try { dur = recorder == null ? 0 : recorder.stop(); }
+        catch (Exception e) { dur = 0; }
+        answerSec = dur > 0 ? dur : elapsed;
         recorder = null;
         recording = false;
         answerStopped = true;
-        statusText.setText("录音已保存（" + Ui.formatDuration(answerSec) + "）。可点击下方 AI 转写，或手动输入后提交。");
+        if (dur > 0) statusText.setText("录音已保存（" + Ui.formatDuration(answerSec) + "）。可点击下方语音转写，或手动输入后提交。");
+        else statusText.setText("录音未能保存（可能是存储空间不足）。请重新录音，或直接在下方输入作答文字后提交。");
         recordBtn.setText("重新作答并录音");
         recordBtn.setBackground(Ui.gradient(Ui.PRIMARY_LIGHT, Ui.BLUE, android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, 999, this));
         refreshButtons();
@@ -284,37 +347,136 @@ public class AnswerActivity extends Activity {
         boolean canTranscribe = audioFile != null && audioFile.exists() && !recording && !transcribing && !submitting;
         transcribeBtn.setEnabled(canTranscribe);
         transcribeBtn.setAlpha(canTranscribe ? 1f : 0.5f);
-        if (transcribeBtn.getText().toString().startsWith("转写中")) return;
-        transcribeBtn.setText(prefs.hasAiKey() ? "AI 语音转写（可选联网）" : "AI 语音转写（需先配置 Key）");
         recordBtn.setEnabled(!submitting && !transcribing);
         submitBtn.setEnabled(!submitting && !transcribing);
+        if (transcribing) return;
+        int readyModel = OfflineAsr.getReadyModel(this);
+        boolean offlineReady = readyModel >= 0;
+        boolean supported = OfflineAsr.isDeviceSupported();
+        boolean hasKey = prefs.hasAiKey();
+        if (offlineReady) {
+            transcribeBtn.setText("本地语音转写（离线·" + OfflineAsr.modelTitle(readyModel) + "）");
+            if (transcribeAltBtn != null) {
+                if (hasKey) {
+                    transcribeAltBtn.setText("改用云端 AI 转写（使用已配置 Key，需联网）");
+                    transcribeAltBtn.setVisibility(View.VISIBLE);
+                } else transcribeAltBtn.setVisibility(View.GONE);
+            }
+        } else if (hasKey) {
+            transcribeBtn.setText("AI 语音转写（云端，可选联网）");
+            if (transcribeAltBtn != null) {
+                if (supported) {
+                    transcribeAltBtn.setText("下载离线语音模型（78MB / 229MB）");
+                    transcribeAltBtn.setVisibility(View.VISIBLE);
+                } else transcribeAltBtn.setVisibility(View.GONE);
+            }
+        } else if (supported) {
+            transcribeBtn.setText("离线语音转写（需下载模型）");
+            if (transcribeAltBtn != null) transcribeAltBtn.setVisibility(View.GONE);
+        } else {
+            transcribeBtn.setText("语音转写（需配置云端 Key）");
+            if (transcribeAltBtn != null) transcribeAltBtn.setVisibility(View.GONE);
+        }
     }
 
-    private void doTranscribe() {
+    private void onTranscribeClicked() {
         if (transcribing || submitting) return;
-        if (!prefs.hasAiKey()) {
-            Toast.makeText(this, "请先到“我的—模型与 AI 设置”填写自己的 API Key；不联网也可直接手动输入作答文字", Toast.LENGTH_LONG).show();
-            startActivity(new Intent(this, SettingsActivity.class));
-            return;
-        }
+        if (recording) stopRecording();
         if (audioFile == null || !audioFile.exists()) {
             Toast.makeText(this, "还没有录音，请先点击开始作答并录音", Toast.LENGTH_SHORT).show();
             return;
         }
+        if (OfflineAsr.isReady(this)) {
+            askOverwrite(() -> startOfflineTranscribe());
+        } else if (prefs.hasAiKey()) {
+            askOverwrite(() -> startCloudTranscribe());
+        } else if (OfflineAsr.isDeviceSupported()) {
+            new AlertDialog.Builder(this).setTitle("下载离线语音模型")
+                    .setMessage("离线语音模型尚未下载：标准版约 78MB（速度快），高精度版约 229MB（更准、自动带标点，适合 5 分钟长作答）。\n\n下载一次后，断网也能在本机转写，无需 API Key，录音不会上传；仅通过 Wi-Fi 下载，可随时在设置页删除。")
+                    .setPositiveButton("去设置选择", (d, w) -> {
+                        startActivity(new Intent(this, SettingsActivity.class));
+                    })
+                    .setNegativeButton("先手动输入", null).show();
+        } else {
+            Toast.makeText(this, "当前设备暂不支持离线模型，可到设置填写 Key 使用云端转写，或直接手动输入", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void onTranscribeAltClicked() {
+        if (transcribing || submitting) return;
         if (recording) stopRecording();
+        if (audioFile == null || !audioFile.exists()) {
+            Toast.makeText(this, "还没有录音，请先点击开始作答并录音", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (OfflineAsr.isReady(this)) {
+            if (!prefs.hasAiKey()) { refreshButtons(); return; }
+            askOverwrite(() -> startCloudTranscribe());
+        } else {
+            startActivity(new Intent(this, SettingsActivity.class));
+        }
+    }
+
+    private void askOverwrite(Runnable action) {
         String existing = transcriptView.getText().toString().trim();
         if (!existing.isEmpty()) {
             new AlertDialog.Builder(this).setTitle("重新转写")
                     .setMessage("将用最新录音的转写结果覆盖当前输入框文字，是否继续？")
-                    .setPositiveButton("继续转写", (d, w) -> startTranscribe())
+                    .setPositiveButton("继续转写", (d, w) -> action.run())
                     .setNegativeButton("取消", null).show();
-        } else startTranscribe();
+        } else action.run();
     }
 
-    private void startTranscribe() {
+    private void startOfflineTranscribe() {
         transcribing = true;
-        transcribeBtn.setText("转写中，请稍候…");
-        statusText.setText("正在上传录音并转写，请保持网络畅通…");
+        int readyModel = OfflineAsr.getReadyModel(this);
+        String modelName = readyModel >= 0 ? OfflineAsr.modelTitle(readyModel) : "";
+        transcribeBtn.setText("本地转写中 0%…");
+        if (transcribeAltBtn != null) transcribeAltBtn.setVisibility(View.GONE);
+        statusText.setText("正在校验" + modelName + "模型并准备离线转写（全程不联网、不上传）…");
+        refreshButtons();
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(transcriptView.getWindowToken(), 0);
+        io.execute(() -> {
+            String text = "", err = null;
+            try {
+                text = OfflineAsrEngine.transcribe(AnswerActivity.this, audioFile, pct -> runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed() || !transcribing) return;
+                    transcribeBtn.setText("本地转写中 " + pct + "%…");
+                    statusText.setText("正在离线转写 " + pct + "%（不联网、不上传）…");
+                }));
+                if (text == null || text.trim().isEmpty()) err = "没有识别到清晰语音";
+            } catch (Throwable e) {
+                err = e.getMessage() == null ? "本地转写失败" : e.getMessage();
+            }
+            final String out = text == null ? "" : text.trim();
+            final String error = err;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                transcribing = false;
+                if (error == null) {
+                    transcriptView.setText(out);
+                    transcriptView.setSelection(out.length());
+                    statusText.setText("本地转写完成（未上传录音）。请先通读校对，再点击底部“提交评分”。");
+                } else {
+                    statusText.setText("本地转写未成功：" + brief(error) + "。可直接手动输入，或改用云端 AI 转写。");
+                    Toast.makeText(this, "本地转写未成功：" + brief(error), Toast.LENGTH_LONG).show();
+                }
+                refreshButtons();
+            });
+        });
+    }
+
+    private void startCloudTranscribe() {
+        if (!prefs.hasAiKey()) {
+            Toast.makeText(this, "请先到“我的—离线语音包与 AI 设置”填写自己的 API Key；不联网也可下载离线模型或手动输入", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(this, SettingsActivity.class));
+            return;
+        }
+        transcribing = true;
+        transcribeBtn.setText("云端转写中，请稍候…");
+        if (transcribeAltBtn != null) transcribeAltBtn.setVisibility(View.GONE);
+        statusText.setText("正在上传录音并转写，请保持网络畅通（会发送给你配置的服务商）…");
         refreshButtons();
         InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (imm != null) imm.hideSoftInputFromWindow(transcriptView.getWindowToken(), 0);
@@ -326,17 +488,16 @@ public class AnswerActivity extends Activity {
             } catch (Exception e) { err = e.getMessage() == null ? "网络或服务异常" : e.getMessage(); }
             final String out = text, error = err;
             runOnUiThread(() -> {
-                if (isFinishing()) return;
+                if (isFinishing() || isDestroyed()) return;
                 transcribing = false;
                 if (error == null) {
                     transcriptView.setText(out);
                     transcriptView.setSelection(out.length());
-                    statusText.setText("转写完成，请先通读校对，再点击底部“提交评分”。");
+                    statusText.setText("云端转写完成，请先通读校对，再点击底部“提交评分”。");
                 } else {
-                    statusText.setText("AI 转写未成功：" + brief(error) + "。录音仍已保留，可重试或直接手动输入。");
-                    Toast.makeText(this, "AI 转写未成功：" + brief(error), Toast.LENGTH_LONG).show();
+                    statusText.setText("云端 AI 转写未成功：" + brief(error) + "。录音仍已保留，可重试、下载离线模型或手动输入。");
+                    Toast.makeText(this, "云端 AI 转写未成功：" + brief(error), Toast.LENGTH_LONG).show();
                 }
-                transcribeBtn.setText("AI 语音转写（可选联网）");
                 refreshButtons();
             });
         });
@@ -356,7 +517,7 @@ public class AnswerActivity extends Activity {
         final String transcript = transcriptView.getText().toString().trim();
         if (transcript.length() < 10) {
             new AlertDialog.Builder(this).setTitle("还缺少作答文字")
-                    .setMessage("本地评分和 AI 评分都需要用到作答转写。请先录音后点击 AI 转写，或直接在输入框中输入至少 10 个字的作答内容。")
+                    .setMessage("本地评分和 AI 评分都需要用到作答转写。请先录音后点击语音转写，或直接在输入框中输入至少 10 个字的作答内容。")
                     .setPositiveButton("知道了", null).show();
             return;
         }
@@ -366,14 +527,47 @@ public class AnswerActivity extends Activity {
             if (answerStart > 0) ans = Math.max(1, (int) ((System.currentTimeMillis() - answerStart) / 1000));
             else ans = Math.max(30, Math.min(300, transcript.length() / 3));
         }
+        boolean examMode = "exam".equals(mode) && !queueJson.isEmpty();
+        final boolean useAi = aiScoringEnabled();
+        if (!examMode && !useAi) {
+            showLocalScoringNotice(transcript, think, ans);
+            return;
+        }
+        startSubmit(transcript, think, ans, useAi, examMode);
+    }
+
+    /** 本地规则评分前提醒：说明当前评分方式，并推荐可选的 AI 评分与作者使用的硅基流动平台。 */
+    private void showLocalScoringNotice(final String transcript, final int think, final int ans) {
+        final String invite = "https://cloud.siliconflow.cn/i/ddWlmzS3";
+        String msg = "当前是本地规则评分模式（离线、不联网），会根据作答内容、结构和表达给出基础分数与建议。\n\n"
+                + "如需更精确、更详实的评分与建议，可以到“我的 → 离线语音包与 AI 设置”里填入 API Key，并开启“提交评分时使用 AI”。\n\n"
+                + "推荐作者正在用的硅基流动免费 AI 词元平台（SiliconFlow）。通过下面的链接注册，你和作者都可以得到 16 元无门槛代金券：\n" + invite;
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("本地规则评分提醒")
+                .setMessage(msg)
+                .setPositiveButton("去我的设置", (d, w) -> startActivity(new Intent(this, SettingsActivity.class)))
+                .setNeutralButton("复制邀请链接", (d, w) -> {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("硅基流动邀请链接", invite));
+                    Toast.makeText(this, "邀请链接已复制，可在浏览器打开注册", Toast.LENGTH_LONG).show();
+                })
+                .setNegativeButton("继续本地评分", (d, w) -> startSubmit(transcript, think, ans, false, false))
+                .create();
+        dialog.show();
+    }
+
+    private void startSubmit(final String transcript, final int think, final int ans, final boolean useAi, final boolean examMode) {
+        if (submitting) return;
         submitting = true;
-        submitBtn.setText("正在评分，请稍候…");
+        submitBtn.setText(examMode ? "正在保存本题…" : "正在评分，请稍候…");
         refreshButtons();
-        statusText.setText(prefs.hasAiKey() ? "正在请求 AI 考官评分；如网络不可用会自动回退本地规则评分…" : "正在使用本地规则评分（离线）…");
+        statusText.setText(examMode ? "正在保存本题作答，保存后进入下一题…"
+                : useAi ? "正在请求 AI 考官评分；如网络不可用会自动回退本地规则评分…"
+                : "正在使用本地规则评分（离线）…");
         final int finalThink = think, finalAns = ans;
         io.execute(() -> {
             Models.Evaluation eval = Evaluator.local(q, transcript, finalThink, finalAns);
-            if (prefs.hasAiKey()) {
+            if (useAi) {
                 try {
                     eval = Evaluator.ai(prefs.getBaseUrl(), prefs.getApiKey(), prefs.getModel(), q, transcript, finalThink, finalAns);
                 } catch (Exception e) {
@@ -388,38 +582,113 @@ public class AnswerActivity extends Activity {
             a.totalScore = eval.totalScore; a.contentScore = eval.contentScore; a.speechScore = eval.speechScore;
             a.evaluation = eval; a.createdAt = System.currentTimeMillis();
             store.saveAttempt(a);
+            store.recordScoreForWrongBook(a.questionId, eval.totalScore);
             final Models.Evaluation fe = eval;
             runOnUiThread(() -> {
-                if (isFinishing()) return;
+                if (isFinishing() || isDestroyed()) return;
                 submitting = false;
+                if ("exam".equals(mode) && !queueJson.isEmpty()) {
+                    JSONArray rec = new JSONArray();
+                    try { if (!recordsJson.isEmpty()) rec = new JSONArray(recordsJson); } catch (Exception ignored) {}
+                    rec.put(a.id);
+                    JSONArray queue = null;
+                    try { queue = new JSONArray(queueJson); } catch (Exception ignored) {}
+                    if (queue != null && index + 1 < queue.length()) {
+                        Intent next = new Intent(this, AnswerActivity.class)
+                                .putExtra("qid", queue.optString(index + 1, ""))
+                                .putExtra("mode", "exam")
+                                .putExtra("queue", queueJson)
+                                .putExtra("index", index + 1)
+                                .putExtra("records", rec.toString());
+                        if (!sessionId.isEmpty()) next.putExtra("session_id", sessionId);
+                        goWhenResumed(next);
+                        return;
+                    }
+                    Intent report = new Intent(this, ExamReportActivity.class)
+                            .putExtra("records", rec.toString());
+                    if (!sessionId.isEmpty()) report.putExtra("session_id", sessionId);
+                    goWhenResumed(report);
+                    return;
+                }
                 Intent i = new Intent(this, ReportActivity.class).putExtra("record_id", a.id);
                 if (!queueJson.isEmpty()) {
                     i.putExtra("queue", queueJson).putExtra("index", index);
                 }
                 if (!sessionId.isEmpty()) i.putExtra("session_id", sessionId);
-                startActivity(i);
-                finish();
+                goWhenResumed(i);
             });
         });
     }
 
+    private boolean aiScoringEnabled() {
+        return prefs != null && prefs.isAiEnabled();
+    }
+
+    /** 评分在后台完成时若用户暂时切走，回到页面后再跳转，避免后台启动页面失败或重复提交。 */
+    private void goWhenResumed(Intent next) {
+        if (resumed && !isFinishing() && !isDestroyed()) {
+            startActivity(next);
+            finish();
+        } else {
+            pendingNext = next;
+            pendingFinish = true;
+            if (submitBtn != null) submitBtn.setText("评分完成，正在打开报告…");
+            if (statusText != null) statusText.setText("评分已完成，返回本页后将自动打开报告。");
+        }
+    }
+
     private void confirmExit() {
+        if (q == null) { finish(); return; }
         if (submitting) { Toast.makeText(this, "正在评分，请稍候", Toast.LENGTH_SHORT).show(); return; }
-        if (transcriptView.getText().toString().trim().isEmpty() && answerStart == 0) { finish(); return; }
+        if (transcriptView == null || (transcriptView.getText().toString().trim().isEmpty() && answerStart == 0)) { finish(); return; }
         new AlertDialog.Builder(this).setTitle("退出本次作答？")
-                .setMessage("当前作答尚未提交，退出后本次录音和文字不会保存。")
-                .setPositiveButton("退出", (d, w) -> { if (recorder != null) recorder.stop(); finish(); })
+                .setMessage("exam".equals(mode) && !queueJson.isEmpty() ? "已提交的题目会保存在练习记录里；本题尚未提交的作答不会保存。" : "当前作答尚未提交，退出后本次录音和文字不会保存。")
+                .setPositiveButton("退出", (d, w) -> {
+                    if (recorder != null) {
+                        try { recorder.cancel(); } catch (Exception ignored) {}
+                        recorder = null;
+                    }
+                    recording = false;
+                    finish();
+                })
                 .setNegativeButton("继续作答", null).show();
     }
 
     @Override public void onBackPressed() { confirmExit(); }
 
+    @Override protected void onResume() {
+        super.onResume();
+        resumed = true;
+        if (pendingNext != null && !isFinishing() && !isDestroyed()) {
+            Intent next = pendingNext;
+            boolean finishAfter = pendingFinish;
+            pendingNext = null;
+            pendingFinish = false;
+            startActivity(next);
+            if (finishAfter) finish();
+            return;
+        }
+        if (transcribeBtn != null) refreshButtons();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        resumed = false;
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        if (recording) stopRecording();
+    }
+
     @Override protected void onDestroy() {
         super.onDestroy();
         timer.removeCallbacksAndMessages(null);
         if (recorder != null && recording) {
-            try { recorder.stop(); } catch (Exception ignored) {}
+            try { recorder.cancel(); } catch (Exception ignored) {}
         }
+        recorder = null;
+        recording = false;
         io.shutdownNow();
     }
 }

@@ -9,3 +9,12 @@ local.properties
 .DS_Store
 __pycache__/
 *.pyc
+assets-src/
+
+# 临时图标设计稿（成品已打包进 mipmap 资源）
+docs/icon_candidates_*.png
+docs/icon_preview.png
+docs/icon_logo_candidates/
+docs/icon_professional/
+docs/icon_qa_candidates/
+docs/icon_text_candidates/

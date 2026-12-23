@@ -25,14 +25,32 @@ public final class SecurePrefs {
     public String getAsrModel() { return sp.getString("asr_model", "FunAudioLLM/SenseVoiceSmall"); }
     public boolean hasAiKey() { return !getApiKey().isEmpty(); }
 
-    public void saveAi(String baseUrl, String apiKey, String model, String asrModel) {
+    /** AI 评分是否由用户显式开启；新安装和升级用户默认关闭，未保存 Key 时始终为 false。 */
+    public boolean isAiEnabled() {
+        if (!hasAiKey()) return false;
+        return sp.getBoolean("ai_enabled", false);
+    }
+
+    public void setAiEnabled(boolean enabled) {
+        sp.edit().putBoolean("ai_enabled", enabled && hasAiKey()).apply();
+    }
+
+    /** 保存配置；系统 Keystore 加密失败时返回 false，不写入空密文。 */
+    public boolean saveAi(String baseUrl, String apiKey, String model, String asrModel) {
+        String key = apiKey == null ? "" : apiKey.trim();
+        String cipher = "";
+        if (!key.isEmpty()) {
+            try { cipher = encrypt(key); } catch (Exception e) { return false; }
+            if (cipher == null || cipher.isEmpty()) return false;
+        }
         SharedPreferences.Editor e = sp.edit();
-        e.putString("base_url", baseUrl.trim());
-        e.putString("model", model.trim());
-        e.putString("asr_model", asrModel.trim());
-        if (apiKey.trim().isEmpty()) e.putString("api_key_cipher", "");
-        else e.putString("api_key_cipher", encrypt(apiKey.trim()));
+        e.putString("base_url", baseUrl == null ? "" : baseUrl.trim());
+        e.putString("model", model == null ? "" : model.trim());
+        e.putString("asr_model", asrModel == null ? "" : asrModel.trim());
+        e.putString("api_key_cipher", cipher);
+        if (key.isEmpty()) e.putBoolean("ai_enabled", false);
         e.apply();
+        return true;
     }
 
     public String getApiKey() {
@@ -58,14 +76,12 @@ public final class SecurePrefs {
         return kg.generateKey();
     }
 
-    private static String encrypt(String plain) {
-        try {
-            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(Cipher.ENCRYPT_MODE, getKey());
-            byte[] iv = c.getIV();
-            byte[] enc = c.doFinal(plain.getBytes(StandardCharsets.UTF_8));
-            return Base64.encodeToString(iv, Base64.NO_WRAP) + ":" + Base64.encodeToString(enc, Base64.NO_WRAP);
-        } catch (Exception e) { return ""; }
+    private static String encrypt(String plain) throws Exception {
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.ENCRYPT_MODE, getKey());
+        byte[] iv = c.getIV();
+        byte[] enc = c.doFinal(plain.getBytes(StandardCharsets.UTF_8));
+        return Base64.encodeToString(iv, Base64.NO_WRAP) + ":" + Base64.encodeToString(enc, Base64.NO_WRAP);
     }
 
     private static String decrypt(String stored) throws Exception {

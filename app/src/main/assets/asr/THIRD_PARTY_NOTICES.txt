@@ -1,0 +1,51 @@
+粤面通离线语音转写使用的开源组件与模型说明
+
+1. sherpa-onnx
+   Copyright (c) 2022-2024 Xiaomi Corporation and k2-fsa contributors
+   License: Apache License 2.0
+   Project: https://github.com/k2-fsa/sherpa-onnx
+   Full license text: LICENSE-Paraformer.txt (Apache License 2.0)
+
+2. sherpa-onnx-paraformer-zh-small-2024-03-09（标准版模型）
+   Original Paraformer model: speech_paraformer_asr_nat-zh-cn-16k-common-vocab8358
+   Copyright: Alibaba DAMO Academy / FunASR contributors
+   License: Apache License 2.0
+   Converted ONNX model: https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-zh-small-2024-03-09
+   Full license text: LICENSE-Paraformer.txt (Apache License 2.0)
+
+3. sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17（高精度版模型）
+   Original model: FunAudioLLM/SenseVoiceSmall
+   Copyright (c) 2025 FunASR
+   License: MIT License
+   Converted ONNX model: https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
+   Full license text: LICENSE-SenseVoice.txt (MIT License)
+   Project: https://github.com/FunAudioLLM/SenseVoice
+
+4. ONNX Runtime
+   Copyright (c) Microsoft Corporation
+   License: MIT License
+   Project: https://github.com/microsoft/onnxruntime
+
+These components are used locally on the device. No audio, transcripts, or other user data are sent to their authors.
+
+ONNX Runtime MIT License
+
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

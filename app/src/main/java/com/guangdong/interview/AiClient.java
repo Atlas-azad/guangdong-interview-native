@@ -35,7 +35,8 @@ public final class AiClient {
     public static boolean isSecureUrl(String raw) {
         try {
             java.net.URI u = java.net.URI.create(normalizeBase(raw));
-            return "https".equalsIgnoreCase(u.getScheme()) && u.getHost() != null && !u.getHost().isEmpty();
+            if (!"https".equalsIgnoreCase(u.getScheme()) || u.getHost() == null || u.getHost().isEmpty()) return false;
+            return u.getUserInfo() == null && u.getQuery() == null && u.getFragment() == null;
         } catch (Exception e) { return false; }
     }
 
@@ -55,9 +56,10 @@ public final class AiClient {
         HttpURLConnection conn = open(endpoint, apiKey, "application/json; charset=utf-8");
         conn.setRequestMethod("POST");
         conn.setDoOutput(true);
-        DataOutputStream out = new DataOutputStream(conn.getOutputStream());
-        out.write(body.toString().getBytes(StandardCharsets.UTF_8));
-        out.flush(); out.close();
+        try (DataOutputStream out = new DataOutputStream(conn.getOutputStream())) {
+            out.write(body.toString().getBytes(StandardCharsets.UTF_8));
+            out.flush();
+        }
         String response = readResponse(conn);
         try {
             JSONObject root = new JSONObject(response);
@@ -73,16 +75,17 @@ public final class AiClient {
         HttpURLConnection conn = open(endpoint, apiKey, "multipart/form-data; boundary=" + boundary);
         conn.setRequestMethod("POST");
         conn.setDoOutput(true);
-        DataOutputStream out = new DataOutputStream(conn.getOutputStream());
-        out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n" + asrModel + "\r\n").getBytes(StandardCharsets.UTF_8));
-        out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"answer.wav\"\r\nContent-Type: audio/wav\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-        FileInputStream in = new FileInputStream(file);
-        byte[] buf = new byte[8192];
-        int n;
-        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-        in.close();
-        out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
-        out.flush(); out.close();
+        try (DataOutputStream out = new DataOutputStream(conn.getOutputStream())) {
+            out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n" + asrModel + "\r\n").getBytes(StandardCharsets.UTF_8));
+            out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"answer.wav\"\r\nContent-Type: audio/wav\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            try (FileInputStream in = new FileInputStream(file)) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
+            out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+            out.flush();
+        }
         String response = readResponse(conn);
         try { return new JSONObject(response).optString("text", "").trim(); }
         catch (Exception e) { throw new IOException("转写结果无法解析"); }
@@ -91,6 +94,7 @@ public final class AiClient {
     private static HttpURLConnection open(String endpoint, String apiKey, String contentType) throws IOException {
         if (!isSecureUrl(endpoint)) throw new IOException("仅支持 HTTPS 接口");
         HttpURLConnection conn = (HttpURLConnection) new URL(endpoint).openConnection();
+        conn.setInstanceFollowRedirects(false); // 禁止自动跳转，避免把 API Key 转发到其他地址
         conn.setConnectTimeout(15000);
         conn.setReadTimeout(90000);
         conn.setRequestProperty("Authorization", "Bearer " + apiKey);
@@ -99,25 +103,36 @@ public final class AiClient {
         return conn;
     }
 
+    private static final int MAX_RESPONSE_CHARS = 1024 * 1024; // 1MB 上限，防止异常响应耗尽内存
+
     private static String readResponse(HttpURLConnection conn) throws IOException {
-        int code = conn.getResponseCode();
-        InputStream is = code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream();
-        String body = is == null ? "" : streamText(is);
-        conn.disconnect();
-        if (code < 200 || code >= 300) {
-            String brief = body.replaceAll("\\s+", " ");
-            if (brief.length() > 160) brief = brief.substring(0, 160);
-            throw new IOException("服务返回 " + code + (brief.isEmpty() ? "" : "：" + brief));
+        int code;
+        try { code = conn.getResponseCode(); }
+        catch (IOException e) { conn.disconnect(); throw e; }
+        InputStream is = null;
+        try {
+            is = code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream();
+            String body = is == null ? "" : streamText(is);
+            if (code < 200 || code >= 300) {
+                String brief = body.replaceAll("\\s+", " ");
+                if (brief.length() > 160) brief = brief.substring(0, 160);
+                throw new IOException("服务返回 " + code + (brief.isEmpty() ? "" : "：" + brief));
+            }
+            return body;
+        } finally {
+            if (is != null) { try { is.close(); } catch (Exception ignored) {} }
+            conn.disconnect();
         }
-        return body;
     }
 
     private static String streamText(InputStream is) throws IOException {
         BufferedReader r = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
         StringBuilder sb = new StringBuilder();
         char[] buf = new char[4096]; int n;
-        while ((n = r.read(buf)) > 0) sb.append(buf, 0, n);
-        r.close();
+        while ((n = r.read(buf)) > 0) {
+            if (sb.length() + n > MAX_RESPONSE_CHARS) throw new IOException("服务响应内容过大");
+            sb.append(buf, 0, n);
+        }
         return sb.toString();
     }
 }

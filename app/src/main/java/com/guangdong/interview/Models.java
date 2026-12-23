@@ -122,6 +122,13 @@ public final class Models {
         public Evaluation evaluation = new Evaluation();
     }
 
+    public static class WrongEntry {
+        public Question question;
+        public int wrongCount = 1, streak = 0;
+        public String reason = "";
+        public long createdAt = 0, updatedAt = 0;
+    }
+
     public static class Stats {
         public int count = 0, avg = 0, best = 0, offlineQuestions = 0, learned = 0, totalSec = 0;
     }

@@ -27,6 +27,7 @@ import java.util.Locale;
 
 public class SearchActivity extends Activity {
     private DataStore store;
+    private ScrollView scrollView;
     private EditText input;
     private LinearLayout resultsHost;
     private String query = "";
@@ -47,6 +48,7 @@ public class SearchActivity extends Activity {
 
         ScrollView sv = new ScrollView(this);
         Ui.pageBg(sv);
+        scrollView = sv;
         LinearLayout p = Ui.page(this);
         p.setBackgroundColor(Color.TRANSPARENT);
 
@@ -105,6 +107,7 @@ public class SearchActivity extends Activity {
         tokens = tokenize(raw);
         allResults = store.searchRanked(raw, 0);
         renderResults();
+        if (scrollView != null) scrollView.post(() -> scrollView.scrollTo(0, 0));
     }
 
     private String[] tokenize(String raw) {
@@ -166,12 +169,12 @@ public class SearchActivity extends Activity {
             LinearLayout btns = new LinearLayout(this);
             btns.setOrientation(LinearLayout.HORIZONTAL);
             TextView clear = Ui.button(this, "清空搜索", false);
-            clear.setOnClickListener(v -> { input.setText(""); query = ""; allResults.clear(); renderEmpty(); });
+            clear.setOnClickListener(v -> { input.setText(""); query = ""; allResults.clear(); renderEmpty(); if (scrollView != null) scrollView.scrollTo(0, 0); });
             btns.addView(clear, new LinearLayout.LayoutParams(0, -2, 1));
             TextView go = Ui.button(this, "去题库筛选", true);
             go.setOnClickListener(v -> {
                 Intent i = new Intent(this, MainActivity.class).putExtra("switch_tab", 1)
-                        .putExtra("bankProvince", "all").putExtra("bankCategory", "").putExtra("bankYear", "").putExtra("bankQuery", "")
+                        .putExtra("bankProvince", "all").putExtra("bankCategory", "").putExtra("bankYear", "").putExtra("bankQuery", "").putExtra("bankExam", "")
                         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(i);
                 finish();

@@ -6,6 +6,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
+import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
@@ -402,6 +403,10 @@ public final class Ui {
             spot.setColor(Color.parseColor("#12FFFFFF"));
             canvas.drawCircle(rect.left + rect.width() * 0.06f, rect.bottom + rect.height() * 0.08f, rect.width() * 0.22f, spot);
             canvas.restore();
+        }
+
+        @Override public void getOutline(Outline outline) {
+            if (!boundsR.isEmpty()) outline.setRoundRect((int) boundsR.left, (int) boundsR.top, (int) boundsR.right, (int) boundsR.bottom, radius);
         }
 
         @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }

@@ -355,21 +355,307 @@ public final class DataStore {
     public Models.Stats stats() {
         Models.Stats s = new Models.Stats();
         s.offlineQuestions = questionCount();
-        Cursor c = db.getReadableDatabase().rawQuery("SELECT COUNT(*), COALESCE(AVG(total_score),0), COALESCE(MAX(total_score),0), COUNT(DISTINCT question_id), COALESCE(SUM(answer_sec),0) FROM records", null);
+        Cursor c = db.getReadableDatabase().rawQuery("SELECT COUNT(*), COALESCE(AVG(total_score),0), COALESCE(MAX(total_score),0), COALESCE(SUM(answer_sec),0) FROM records", null);
         if (c.moveToFirst()) {
             s.count = c.getInt(0); s.avg = Math.round(c.getFloat(1)); s.best = c.getInt(2);
-            s.learned = c.getInt(3); s.totalSec = c.getInt(4);
+            s.totalSec = c.getInt(3);
         }
         c.close();
+        // 只把当前题库仍存在的题目计入“已学”，与收藏/错题计数保持一致。
+        int learned = 0;
+        Cursor q = db.getReadableDatabase().rawQuery("SELECT DISTINCT question_id FROM records", null);
+        while (q.moveToNext()) {
+            String id = q.getString(0);
+            if (id != null && byId.containsKey(id)) learned++;
+        }
+        q.close();
+        s.learned = learned;
         return s;
+    }
+
+    public boolean isFavorite(String qid) {
+        if (qid == null) return false;
+        Cursor c = db.getReadableDatabase().query("favorites", new String[]{"question_id"}, "question_id=?", new String[]{qid}, null, null, null, "1");
+        boolean exists = c.moveToFirst();
+        c.close();
+        return exists;
+    }
+
+    public boolean toggleFavorite(String qid) {
+        if (qid == null) return false;
+        if (isFavorite(qid)) {
+            db.getWritableDatabase().delete("favorites", "question_id=?", new String[]{qid});
+            return false;
+        }
+        ContentValues v = new ContentValues();
+        v.put("question_id", qid);
+        v.put("created_at", System.currentTimeMillis());
+        v.put("updated_at", System.currentTimeMillis());
+        db.getWritableDatabase().insertWithOnConflict("favorites", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+        return true;
+    }
+
+    public int favoriteCount() {
+        load();
+        Cursor c = db.getReadableDatabase().query("favorites", new String[]{"question_id"}, null, null, null, null, null);
+        int n = 0;
+        while (c.moveToNext()) if (byId.containsKey(c.getString(0))) n++;
+        c.close();
+        return n;
+    }
+
+    public String favoriteNote(String qid) {
+        Cursor c = db.getReadableDatabase().query("favorites", new String[]{"note"}, "question_id=?", new String[]{qid}, null, null, null, "1");
+        String s = c.moveToFirst() ? c.getString(0) : "";
+        c.close();
+        return s == null ? "" : s;
+    }
+
+    public void setFavoriteNote(String qid, String note) {
+        ContentValues v = new ContentValues();
+        v.put("note", note == null ? "" : note.trim());
+        v.put("updated_at", System.currentTimeMillis());
+        db.getWritableDatabase().update("favorites", v, "question_id=?", new String[]{qid});
+    }
+
+    public String favoriteGroup(String qid) {
+        Cursor c = db.getReadableDatabase().query("favorites", new String[]{"group_name"}, "question_id=?", new String[]{qid}, null, null, null, "1");
+        String s = c.moveToFirst() ? c.getString(0) : "";
+        c.close();
+        return s == null ? "" : s;
+    }
+
+    public void setFavoriteGroup(String qid, String group) {
+        ContentValues v = new ContentValues();
+        v.put("group_name", group == null ? "" : group.trim());
+        v.put("updated_at", System.currentTimeMillis());
+        db.getWritableDatabase().update("favorites", v, "question_id=?", new String[]{qid});
+    }
+
+    public List<Models.Question> favorites() { return favorites("all"); }
+
+    public List<Models.Question> favorites(String group) {
+        load();
+        List<Models.Question> out = new ArrayList<>();
+        String where = null;
+        String[] args = null;
+        if (group != null && !group.isEmpty() && !"all".equals(group)) {
+            if ("未分组".equals(group)) where = "COALESCE(group_name,'')=''";
+            else { where = "group_name=?"; args = new String[]{group}; }
+        }
+        Cursor c = db.getReadableDatabase().query("favorites", new String[]{"question_id"}, where, args, null, null, "updated_at DESC, created_at DESC");
+        while (c.moveToNext()) {
+            Models.Question q = byId.get(c.getString(0));
+            if (q != null) out.add(q);
+        }
+        c.close();
+        return out;
+    }
+
+    // ==================== 错题本 ====================
+    public boolean isWrong(String qid) {
+        if (qid == null) return false;
+        Cursor c = db.getReadableDatabase().query("wrong_questions", new String[]{"question_id"}, "question_id=?", new String[]{qid}, null, null, null, "1");
+        boolean exists = c.moveToFirst();
+        c.close();
+        return exists;
+    }
+
+    public void addWrong(String qid, String reason) {
+        if (qid == null) return;
+        long now = System.currentTimeMillis();
+        if (isWrong(qid)) {
+            db.getWritableDatabase().execSQL("UPDATE wrong_questions SET wrong_count=wrong_count+1, streak=0, reason=?, updated_at=? WHERE question_id=?",
+                    new Object[]{reason == null ? "" : reason, now, qid});
+            return;
+        }
+        ContentValues v = new ContentValues();
+        v.put("question_id", qid);
+        v.put("wrong_count", 1);
+        v.put("streak", 0);
+        v.put("reason", reason == null ? "" : reason);
+        v.put("created_at", now);
+        v.put("updated_at", now);
+        db.getWritableDatabase().insertWithOnConflict("wrong_questions", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public void removeWrong(String qid) {
+        if (qid == null) return;
+        db.getWritableDatabase().delete("wrong_questions", "question_id=?", new String[]{qid});
+    }
+
+    public int toggleWrong(String qid, String reason) {
+        if (isWrong(qid)) { removeWrong(qid); return 0; }
+        addWrong(qid, reason);
+        return 1;
+    }
+
+    /** 提交评分后更新错题本：低于60自动收录，已有错题连续两次达到75分移出。 */
+    public void recordScoreForWrongBook(String qid, int score) {
+        if (qid == null) return;
+        long now = System.currentTimeMillis();
+        if (score < 60) {
+            addWrong(qid, "评分低于 60 分");
+            return;
+        }
+        if (score >= 75 && isWrong(qid)) {
+            Cursor c = db.getReadableDatabase().query("wrong_questions", new String[]{"streak"}, "question_id=?", new String[]{qid}, null, null, null, "1");
+            int streak = c.moveToFirst() ? c.getInt(0) : 0;
+            c.close();
+            if (streak + 1 >= 2) removeWrong(qid);
+            else {
+                ContentValues v = new ContentValues();
+                v.put("streak", streak + 1);
+                v.put("updated_at", now);
+                db.getWritableDatabase().update("wrong_questions", v, "question_id=?", new String[]{qid});
+            }
+        } else if (score < 75 && isWrong(qid)) {
+            // 中间分数打断“连续 2 次达到 75 分”的计数，否则会出现 80→65→80 也被移出的漏洞。
+            ContentValues v = new ContentValues();
+            v.put("streak", 0);
+            v.put("updated_at", now);
+            db.getWritableDatabase().update("wrong_questions", v, "question_id=?", new String[]{qid});
+        }
+    }
+
+    public int wrongCount() {
+        load();
+        Cursor c = db.getReadableDatabase().query("wrong_questions", new String[]{"question_id"}, null, null, null, null, null);
+        int n = 0;
+        while (c.moveToNext()) if (byId.containsKey(c.getString(0))) n++;
+        c.close();
+        return n;
+    }
+
+    public List<Models.WrongEntry> wrongEntries() {
+        load();
+        List<Models.WrongEntry> out = new ArrayList<>();
+        Cursor c = db.getReadableDatabase().query("wrong_questions", null, null, null, null, null, "updated_at DESC");
+        while (c.moveToNext()) {
+            Models.WrongEntry w = new Models.WrongEntry();
+            w.question = byId.get(c.getString(c.getColumnIndexOrThrow("question_id")));
+            if (w.question == null) continue;
+            w.wrongCount = c.getInt(c.getColumnIndexOrThrow("wrong_count"));
+            w.streak = c.getInt(c.getColumnIndexOrThrow("streak"));
+            int ri = c.getColumnIndex("reason");
+            w.reason = ri >= 0 ? c.getString(ri) : "";
+            w.createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"));
+            int ui = c.getColumnIndex("updated_at");
+            w.updatedAt = ui >= 0 ? c.getLong(ui) : w.createdAt;
+            out.add(w);
+        }
+        c.close();
+        return out;
+    }
+
+    public List<Models.Attempt> attemptsBySession(String sessionId) {
+        List<Models.Attempt> out = new ArrayList<>();
+        if (sessionId == null || sessionId.isEmpty()) return out;
+        Cursor c = db.getReadableDatabase().query("records", null, "session_id=?", new String[]{sessionId}, null, null, "id ASC", null);
+        while (c.moveToNext()) out.add(readAttempt(c));
+        c.close();
+        return out;
+    }
+
+    public List<Long> attemptTimestamps() {
+        List<Long> out = new ArrayList<>();
+        Cursor c = db.getReadableDatabase().query("records", new String[]{"created_at"}, null, null, null, null, "created_at DESC");
+        while (c.moveToNext()) out.add(c.getLong(0));
+        c.close();
+        return out;
+    }
+
+    // ==================== 本地备份 ====================
+    public JSONObject exportBackup() throws Exception {
+        JSONObject root = new JSONObject();
+        root.put("app", "粤面通"); root.put("schema", 1); root.put("exported_at", System.currentTimeMillis());
+        JSONArray records = new JSONArray();
+        Cursor c = db.getReadableDatabase().rawQuery("SELECT question_id,title,category,source,mode,transcript,session_id,thinking_sec,answer_sec,total_score,content_score,speech_score,eval_json,created_at FROM records ORDER BY id ASC", null);
+        while (c.moveToNext()) {
+            JSONObject o = new JSONObject();
+            o.put("question_id", c.getString(0)); o.put("title", c.getString(1)); o.put("category", c.getString(2));
+            o.put("source", c.getString(3)); o.put("mode", c.getString(4)); o.put("transcript", c.getString(5));
+            o.put("session_id", c.getString(6)); o.put("thinking_sec", c.getInt(7)); o.put("answer_sec", c.getInt(8));
+            o.put("total_score", c.getInt(9)); o.put("content_score", c.getInt(10)); o.put("speech_score", c.getInt(11));
+            o.put("eval_json", c.getString(12)); o.put("created_at", c.getLong(13));
+            records.put(o);
+        }
+        c.close(); root.put("records", records);
+        JSONArray favs = new JSONArray();
+        c = db.getReadableDatabase().rawQuery("SELECT question_id,created_at,COALESCE(note,''),COALESCE(group_name,''),COALESCE(updated_at,created_at) FROM favorites ORDER BY created_at ASC", null);
+        while (c.moveToNext()) {
+            JSONObject o = new JSONObject();
+            o.put("question_id", c.getString(0)); o.put("created_at", c.getLong(1));
+            o.put("note", c.getString(2)); o.put("group_name", c.getString(3)); o.put("updated_at", c.getLong(4));
+            favs.put(o);
+        }
+        c.close(); root.put("favorites", favs);
+        JSONArray wrong = new JSONArray();
+        c = db.getReadableDatabase().rawQuery("SELECT question_id,wrong_count,streak,reason,created_at,updated_at FROM wrong_questions ORDER BY updated_at DESC", null);
+        while (c.moveToNext()) {
+            JSONObject o = new JSONObject();
+            o.put("question_id", c.getString(0)); o.put("wrong_count", c.getInt(1)); o.put("streak", c.getInt(2));
+            o.put("reason", c.getString(3)); o.put("created_at", c.getLong(4)); o.put("updated_at", c.getLong(5));
+            wrong.put(o);
+        }
+        c.close(); root.put("wrong_questions", wrong);
+        return root;
+    }
+
+    /** 覆盖导入备份中的练习记录、收藏（含笔记/分组）和错题本。 */
+    public void importBackup(JSONObject root) throws Exception {
+        SQLiteDatabase w = db.getWritableDatabase();
+        w.beginTransaction();
+        try {
+            w.delete("records", null, null);
+            w.delete("favorites", null, null);
+            w.delete("wrong_questions", null, null);
+            JSONArray records = root.optJSONArray("records");
+            if (records != null) for (int i = 0; i < records.length(); i++) {
+                JSONObject o = records.getJSONObject(i);
+                ContentValues v = new ContentValues();
+                v.put("question_id", o.optString("question_id")); v.put("title", o.optString("title"));
+                v.put("category", o.optString("category")); v.put("source", o.optString("source"));
+                v.put("mode", o.optString("mode", "single")); v.put("transcript", o.optString("transcript"));
+                v.put("session_id", o.optString("session_id")); v.put("thinking_sec", o.optInt("thinking_sec"));
+                v.put("answer_sec", o.optInt("answer_sec")); v.put("total_score", o.optInt("total_score"));
+                v.put("content_score", o.optInt("content_score")); v.put("speech_score", o.optInt("speech_score"));
+                v.put("eval_json", o.optString("eval_json")); v.put("created_at", o.optLong("created_at", System.currentTimeMillis()));
+                w.insert("records", null, v);
+            }
+            JSONArray favs = root.optJSONArray("favorites");
+            if (favs != null) for (int i = 0; i < favs.length(); i++) {
+                JSONObject o = favs.getJSONObject(i);
+                ContentValues v = new ContentValues();
+                v.put("question_id", o.optString("question_id")); v.put("created_at", o.optLong("created_at", System.currentTimeMillis()));
+                v.put("note", o.optString("note")); v.put("group_name", o.optString("group_name"));
+                v.put("updated_at", o.optLong("updated_at", System.currentTimeMillis()));
+                w.insertWithOnConflict("favorites", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+            }
+            JSONArray wrong = root.optJSONArray("wrong_questions");
+            if (wrong != null) for (int i = 0; i < wrong.length(); i++) {
+                JSONObject o = wrong.getJSONObject(i);
+                ContentValues v = new ContentValues();
+                v.put("question_id", o.optString("question_id")); v.put("wrong_count", o.optInt("wrong_count", 1));
+                v.put("streak", o.optInt("streak", 0)); v.put("reason", o.optString("reason"));
+                v.put("created_at", o.optLong("created_at", System.currentTimeMillis())); v.put("updated_at", o.optLong("updated_at", System.currentTimeMillis()));
+                w.insertWithOnConflict("wrong_questions", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+            }
+            w.setTransactionSuccessful();
+        } finally { w.endTransaction(); }
     }
 
     public void clearHistory() { db.getWritableDatabase().delete("records", null, null); }
     public void closeDb() { db.close(); }
 
     private static class DBHelper extends SQLiteOpenHelper {
-        DBHelper(Context c) { super(c, "local_interview.db", null, 2); }
+        DBHelper(Context c) { super(c, "local_interview.db", null, 4); }
         @Override public void onCreate(SQLiteDatabase db) {
+            createRecords(db);
+            createFavorites(db);
+            createWrong(db);
+        }
+        private void createRecords(SQLiteDatabase db) {
             db.execSQL("CREATE TABLE records (" +
                     "id INTEGER PRIMARY KEY AUTOINCREMENT," +
                     "question_id TEXT NOT NULL, title TEXT NOT NULL, category TEXT, source TEXT," +
@@ -378,9 +664,23 @@ public final class DataStore {
                     "speech_score INTEGER DEFAULT 0, eval_json TEXT, created_at INTEGER NOT NULL)");
             db.execSQL("CREATE INDEX idx_records_created ON records(created_at DESC)");
         }
+        private void createFavorites(SQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS favorites (question_id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, note TEXT DEFAULT '', group_name TEXT DEFAULT '', updated_at INTEGER DEFAULT 0)");
+        }
+        private void createWrong(SQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS wrong_questions (question_id TEXT PRIMARY KEY, wrong_count INTEGER DEFAULT 1, streak INTEGER DEFAULT 0, reason TEXT DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
+        }
         @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
             if (oldVersion < 2) {
+                try { db.execSQL("ALTER TABLE records ADD COLUMN mode TEXT NOT NULL DEFAULT 'single'"); } catch (Exception ignored) {}
                 try { db.execSQL("ALTER TABLE records ADD COLUMN session_id TEXT DEFAULT ''"); } catch (Exception ignored) {}
+            }
+            if (oldVersion < 3) createFavorites(db);
+            if (oldVersion < 4) {
+                try { db.execSQL("ALTER TABLE favorites ADD COLUMN note TEXT DEFAULT ''"); } catch (Exception ignored) {}
+                try { db.execSQL("ALTER TABLE favorites ADD COLUMN group_name TEXT DEFAULT ''"); } catch (Exception ignored) {}
+                try { db.execSQL("ALTER TABLE favorites ADD COLUMN updated_at INTEGER DEFAULT 0"); } catch (Exception ignored) {}
+                createWrong(db);
             }
         }
     }

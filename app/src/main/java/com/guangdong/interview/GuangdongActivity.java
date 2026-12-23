@@ -68,10 +68,11 @@ public class GuangdongActivity extends Activity {
         startBtn.setBackground(Ui.rounded(Color.WHITE, 999, this));
         startBtn.setPadding(Ui.dp(this, 16), Ui.dp(this, 13), Ui.dp(this, 16), Ui.dp(this, 13));
         startBtn.setElevation(Ui.dp(this, 2));
-        startBtn.addView(Ui.text(this, latestYear > 0 ? "从 " + latestYear + " 年开始" : "查看广东题目", 15, Ui.BLUE_DARK, true));
+        startBtn.setMinimumHeight(Ui.dp(this, 48));
+        startBtn.addView(Ui.text(this, latestYear > 0 ? "从 " + latestYear + " 年开始" : "查看广东题目", 15, Ui.BLUE_DARK, true), new LinearLayout.LayoutParams(-2, -2));
         startBtn.addView(Ui.icon(this, R.drawable.ic_chevron_right, 18, Ui.BLUE), Ui.lpMargins(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 2), 0, 0, 0));
         startBtn.setOnClickListener(v -> openBank(finalLatest > 0 ? String.valueOf(finalLatest) : ""));
-        hero.addView(startBtn, Ui.lpMargins(-1, Ui.dp(this, 16), 0, 0, 0, 0));
+        hero.addView(startBtn, Ui.lpMargins(-1, -2, 0, Ui.dp(this, 16), 0, 0));
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
         hlp.bottomMargin = Ui.dp(this, 14);
         p.addView(hero, hlp);
@@ -91,11 +92,13 @@ public class GuangdongActivity extends Activity {
             col.setClickable(true);
             col.setFocusable(true);
             if (active) col.setBackground(Ui.rounded(Ui.BLUE_SOFT, 999, this));
-            col.addView(Ui.text(this, labels[i], 13, active ? Ui.BLUE : Ui.MUTED, active));
+            TextView tabText = Ui.text(this, labels[i], 13, active ? Ui.BLUE : Ui.MUTED, active);
+            tabText.setSingleLine(true);
+            col.addView(tabText, new LinearLayout.LayoutParams(-2, -2));
             View line = new View(this);
             line.setBackgroundColor(Ui.BLUE);
             line.setAlpha(active ? 1f : 0f);
-            col.addView(line, Ui.lpMargins(Ui.dp(this, 18), Ui.dp(this, 2), 0, Ui.dp(this, 4), 0, 0));
+            col.addView(line, Ui.lpMargins(Ui.dp(this, 22), Ui.dp(this, 2), 0, Ui.dp(this, 4), 0, 0));
             col.setOnClickListener(v -> { examType = val; render(); });
             tabs.addFlow(col, 0, 0);
         }

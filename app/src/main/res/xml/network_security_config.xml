@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 可选 AI 功能只允许 HTTPS，禁用明文流量；信任系统 CA，不启用调试覆盖。 -->
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

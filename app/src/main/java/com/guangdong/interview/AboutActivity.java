@@ -15,6 +15,8 @@ public class AboutActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         Ui.initWindow(this);
+        DataStore store = DataStore.get(this);
+        store.load();
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
@@ -66,7 +68,7 @@ public class AboutActivity extends Activity {
         pt.setOrientation(LinearLayout.VERTICAL);
         pt.setPadding(Ui.dp(this, 11), 0, 0, 0);
         pt.addView(Ui.text(this, "数据与隐私", 14, Ui.TEXT, true));
-        TextView pd = Ui.text(this, "无需注册账号，题库、解析和练习记录仅保存在本机。AI 评分与语音转写为可选联网功能，只有你填写自己的 API Key 并主动触发时才联网；Key 使用系统 Keystore 加密保存，页面只显示掩码。", 12, Ui.MUTED, false);
+        TextView pd = Ui.text(this, "无需注册账号，题库、解析和练习记录仅保存在本机。离线语音转写模型需主动下载（标准版约 78MB 或高精度版约 229MB），下载后转写全程不联网、不上传，可随时删除。AI 评分默认关闭，需你填写 API Key 并在设置中手动开启后，提交答案时才会联网；云端语音转写也只在点击时联网。Key 使用系统 Keystore 加密保存，页面不回显。", 12, Ui.MUTED, false);
         pd.setPadding(0, Ui.dp(this, 5), 0, 0);
         pd.setLineSpacing(Ui.dp(this, 4), 1f);
         pt.addView(pd);
@@ -76,11 +78,12 @@ public class AboutActivity extends Activity {
         LinearLayout features = Ui.card(this);
         features.addView(Ui.text(this, "应用特性", 14, Ui.TEXT, true));
         String[] lines = {
-                "1609 道真题及参考解析随安装包内置，断网也能刷题、搜索、看解析",
-                "本地规则评分完全离线，AI 评分和语音转写为可选联网功能",
+                store.questionCount() + " 道真题及参考解析随安装包内置，断网也能刷题、搜索、看解析",
+                "本地规则评分完全离线；可选标准版 78MB 或高精度版 229MB 离线语音模型，断网也能转写",
                 "练习记录保存在手机本地数据库，不收集、不上传",
                 "不包含广告、社交、付费或用户上传内容",
-                "当前版本 2.2.1 · 原生本地应用"
+                "离线识别组件 sherpa-onnx、Paraformer 采用 Apache 2.0 许可，SenseVoice 采用 MIT 许可",
+                "当前版本 2.2.20 · 原生本地应用"
         };
         for (String line : lines) {
             TextView t = Ui.text(this, "· " + line, 13, Ui.MUTED, false);

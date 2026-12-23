@@ -58,7 +58,7 @@ public class ReportActivity extends Activity {
         badges.setGaps(6, 5);
         badges.setGravity(Gravity.CENTER_HORIZONTAL);
         badges.addFlow(Ui.tag(this, "ai".equals(e.source) ? "AI 考官评分" : "本地规则评分（离线）", "ai".equals(e.source) ? Ui.BLUE_SOFT : Ui.SECONDARY, "ai".equals(e.source) ? Ui.BLUE : Ui.TEXT_SOFT), 0, 0);
-        String modeLabel = "mock".equals(attempt.mode) ? "整套模拟" : "continue".equals(attempt.mode) ? "继续练习" : "单题练习";
+        String modeLabel = "exam".equals(attempt.mode) ? "全真模拟" : "mock".equals(attempt.mode) ? "整套模拟" : "continue".equals(attempt.mode) ? "继续练习" : "单题练习";
         badges.addFlow(Ui.tag(this, modeLabel, Ui.SECONDARY, Ui.MUTED), 0, 0);
         hero.addView(badges, new LinearLayout.LayoutParams(-1, -2));
 
@@ -240,10 +240,18 @@ public class ReportActivity extends Activity {
         // 操作按钮
         boolean hasNext = false;
         String nextId = null;
-        try {
-            JSONArray arr = new JSONArray(queueJson);
-            if (index + 1 < arr.length()) { hasNext = true; nextId = arr.getString(index + 1); }
-        } catch (Exception ignored) {}
+        if ("mock".equals(attempt.mode)) {
+            try {
+                JSONArray arr = new JSONArray(queueJson);
+                if (index + 1 < arr.length()) {
+                    String candidate = arr.optString(index + 1, "");
+                    if (!candidate.isEmpty() && store.question(candidate) != null) {
+                        hasNext = true;
+                        nextId = candidate;
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
         if (hasNext) {
             final String nid = nextId;
             TextView next = Ui.button(this, "下一题（" + (index + 2) + "/" + queueSize() + "）", true);
@@ -259,13 +267,18 @@ public class ReportActivity extends Activity {
             TextView detail = Ui.button(this, "查看本题完整解析", false);
             detail.setOnClickListener(v -> startActivity(new Intent(this, QuestionDetailActivity.class).putExtra("qid", question.id)));
             addBottom(p, detail, 8);
+            TextView again = Ui.button(this, "再练一次这道题", false);
+            again.setOnClickListener(v -> {
+                startActivity(new Intent(this, AnswerActivity.class).putExtra("qid", attempt.questionId).putExtra("mode", "single"));
+                finish();
+            });
+            addBottom(p, again, 8);
+        } else {
+            TextView missing = Ui.text(this, "这道题已不在当前题库中，无法重新练习或查看解析。", 12, Ui.MUTED, false);
+            missing.setGravity(Gravity.CENTER);
+            missing.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 10));
+            p.addView(missing, new LinearLayout.LayoutParams(-1, -2));
         }
-        TextView again = Ui.button(this, "再练一次这道题", false);
-        again.setOnClickListener(v -> {
-            startActivity(new Intent(this, AnswerActivity.class).putExtra("qid", attempt.questionId).putExtra("mode", "single"));
-            finish();
-        });
-        addBottom(p, again, 8);
         TextView back = Ui.button(this, hasNext ? "暂不继续，返回" : "返回", false);
         back.setOnClickListener(v -> finish());
         addBottom(p, back, 8);

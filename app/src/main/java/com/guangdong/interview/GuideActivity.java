@@ -32,9 +32,9 @@ public class GuideActivity extends Activity {
         LinearLayout ht = new LinearLayout(this);
         ht.setOrientation(LinearLayout.VERTICAL);
         ht.setPadding(Ui.dp(this, 10), 0, 0, 0);
-        ht.addView(Ui.titleText(this, "考场时间", 17, Ui.TEXT));
-        ht.addView(Ui.text(this, "按真实面试节奏练习", 11, Ui.MUTED, false));
-        head.addView(ht);
+        ht.addView(Ui.titleText(this, "考场时间", 17, Ui.TEXT), new LinearLayout.LayoutParams(-2, -2));
+        ht.addView(Ui.text(this, "按真实面试节奏练习", 11, Ui.MUTED, false), new LinearLayout.LayoutParams(-2, -2));
+        head.addView(ht, new LinearLayout.LayoutParams(-2, -2));
         time.addView(head);
         LinearLayout two = new LinearLayout(this);
         two.setOrientation(LinearLayout.HORIZONTAL);
@@ -42,7 +42,7 @@ public class GuideActivity extends Activity {
         addTimeBox(two, "整套模拟", "3 题 · 15 分钟", true);
         addTimeBox(two, "单题作答", "5 分钟", false);
         time.addView(two);
-        TextView tip = Ui.text(this, "思考时间计入整套用时，超时会提醒并在节奏维度扣分。", 12, Ui.MUTED, false);
+        TextView tip = Ui.text(this, "单题作答超过 5 分钟会提醒并在节奏维度扣分；整套模拟建议控制在 15 分钟内完成。", 12, Ui.MUTED, false);
         tip.setPadding(0, Ui.dp(this, 12), 0, 0);
         time.addView(tip);
         addBottom(p, time, 12);
