@@ -12,7 +12,6 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
@@ -220,18 +219,10 @@ public class AnswerActivity extends Activity {
         transcriptView.setMinLines(8);
         transcriptView.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         transcriptView.setGravity(android.view.Gravity.TOP);
-        // 转写框在可滚动页面里，必须让它自己优先处理上下滑动，否则文字超出后无法滚动查看。
+        // 注意：v2.2.18 曾在这里给转写框设置 OnTouchListener 拦截父容器滑动，之后用户在真机上
+        // 一进入答题页就闪退；v2.2.17 没有这段监听可以正常进入。这里恢复为 v2.2.17 的普通输入框写法。
         transcriptView.setVerticalScrollBarEnabled(true);
         transcriptView.setScrollbarFadingEnabled(false);
-        transcriptView.setOnTouchListener((v, event) -> {
-            int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
-                if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
-            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(false);
-            }
-            return false;
-        });
         LinearLayout.LayoutParams edlp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 190));
         edlp.topMargin = Ui.dp(this, 10);
         textCard.addView(transcriptView, edlp);

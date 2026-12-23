@@ -1479,7 +1479,7 @@ public class MainActivity extends Activity {
         if (services.getChildCount() > 0) services.removeViewAt(services.getChildCount() - 1);
         addCard(p, services, 14);
 
-        TextView version = Ui.text(this, "粤面通 v2.2.23 · " + store.questionCount() + " 道真题离线内置", 11, Ui.MUTED, false);
+        TextView version = Ui.text(this, "粤面通 v2.2.24 · " + store.questionCount() + " 道真题离线内置", 11, Ui.MUTED, false);
         version.setGravity(Gravity.CENTER);
         p.addView(version);
 
