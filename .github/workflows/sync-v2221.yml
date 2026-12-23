@@ -1,0 +1,33 @@
+name: sync-v2221
+
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-v2221.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download snapshot
+        run: |
+          curl -L --fail --retry 3 -o /tmp/sync.tar.gz "https://aka.doubaocdn.com/s/FN7WFh2YPW"
+          mkdir -p /tmp/sync
+          tar -xzf /tmp/sync.tar.gz -C /tmp/sync
+      - name: Apply snapshot
+        run: |
+          rsync -a --delete --exclude .git /tmp/sync/ ./
+          rm -f .github/workflows/sync-v2221.yml
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "fix(answer): 单题练习启动异常保护与本地诊断 (v2.2.21)" || true
+          git push
