@@ -22,6 +22,8 @@ public class SettingsActivity extends Activity {
     private final AsrModelUi[] asrUi = new AsrModelUi[OfflineAsr.MODEL_COUNT];
     private Handler asrPoll;
     private Runnable asrPollTask;
+    private ScrollView settingsScroll;
+    private View focusAiAnchor;
 
     private static final class AsrModelUi {
         int model;
@@ -37,9 +39,10 @@ public class SettingsActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
-        root.addView(Ui.topBar(this, "语音与模型设置", true, this::finish));
+        root.addView(Ui.topBar(this, "离线语音包与 AI 设置", true, this::finish));
 
         ScrollView sv = new ScrollView(this);
+        settingsScroll = sv;
         Ui.pageBg(sv);
         LinearLayout p = Ui.page(this);
         p.setBackgroundColor(android.graphics.Color.TRANSPARENT);
@@ -130,6 +133,10 @@ public class SettingsActivity extends Activity {
         info.addView(infoText, new LinearLayout.LayoutParams(0, -2, 1));
         p.addView(info, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 12)));
 
+        LinearLayout promoCard = buildAiPromoCard();
+        focusAiAnchor = promoCard;
+        p.addView(promoCard, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 12)));
+
         LinearLayout form = Ui.card(this);
         LinearLayout formHead = new LinearLayout(this);
         formHead.setOrientation(LinearLayout.HORIZONTAL);
@@ -196,6 +203,44 @@ public class SettingsActivity extends Activity {
         sv.addView(p);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
+        if (getIntent() != null && getIntent().getBooleanExtra("focus_ai", false)) {
+            sv.post(() -> {
+                if (settingsScroll != null && focusAiAnchor != null) {
+                    settingsScroll.scrollTo(0, Math.max(0, focusAiAnchor.getTop() - Ui.dp(this, 8)));
+                }
+            });
+        }
+    }
+
+    private LinearLayout buildAiPromoCard() {
+        LinearLayout card = Ui.card(this);
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        head.addView(Ui.iconTile(this, R.drawable.ic_sparkles, Ui.BLUE_SOFT, Ui.BLUE, 36, 11));
+        LinearLayout headText = new LinearLayout(this);
+        headText.setOrientation(LinearLayout.VERTICAL);
+        headText.setPadding(Ui.dp(this, 11), 0, 0, 0);
+        headText.addView(Ui.text(this, "推荐使用：硅基流动（作者同款）", 14.5f, Ui.TEXT, true));
+        headText.addView(Ui.text(this, "OpenAI 兼容接口 · 新用户可领 16 元无门槛代金券", 11.5f, Ui.MUTED, false));
+        head.addView(headText, new LinearLayout.LayoutParams(0, -2, 1));
+        card.addView(head);
+
+        TextView desc = Ui.text(this, "硅基流动已启用新版 API Key，现在为 pk 开头。注册后在控制台复制 Key，填到下方「API Key」里即可；API 地址默认已填好 https://api.siliconflow.cn/v1。", 12, Ui.MUTED, false);
+        desc.setLineSpacing(Ui.dp(this, 4), 1f);
+        desc.setPadding(0, Ui.dp(this, 10), 0, 0);
+        card.addView(desc);
+
+        TextView link = Ui.text(this, "邀请链接：" + AiPromo.SILICONFLOW_INVITE, 11.5f, Ui.BLUE, true);
+        link.setLineSpacing(Ui.dp(this, 3), 1f);
+        link.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 10));
+        link.setTextIsSelectable(true);
+        card.addView(link);
+
+        TextView copy = Ui.button(this, "一键复制邀请链接", true);
+        copy.setOnClickListener(v -> AiPromo.copyInvite(this));
+        card.addView(copy);
+        return card;
     }
 
     @Override protected void onResume() {
@@ -335,7 +380,7 @@ public class SettingsActivity extends Activity {
         e.setText(value);
         if (password) {
             e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-            e.setHint("sk-…");
+            e.setHint("pk 开头（硅基流动新版 Key）");
         }
         parent.addView(e, new LinearLayout.LayoutParams(-1, -2));
         return e;

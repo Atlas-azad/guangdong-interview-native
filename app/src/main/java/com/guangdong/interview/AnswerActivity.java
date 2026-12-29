@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -606,31 +605,7 @@ public class AnswerActivity extends Activity {
         }
         boolean examMode = "exam".equals(mode) && !queueJson.isEmpty();
         final boolean useAi = aiScoringEnabled();
-        if (!examMode && !useAi) {
-            showLocalScoringNotice(transcript, think, ans);
-            return;
-        }
         startSubmit(transcript, think, ans, useAi, examMode);
-    }
-
-    /** 本地规则评分前提醒：说明当前评分方式，并推荐可选的 AI 评分与作者使用的硅基流动平台。 */
-    private void showLocalScoringNotice(final String transcript, final int think, final int ans) {
-        final String invite = "https://cloud.siliconflow.cn/i/ddWlmzS3";
-        String msg = "当前是本地规则评分模式（离线、不联网），会根据作答内容、结构和表达给出基础分数与建议。\n\n"
-                + "如需更精确、更详实的评分与建议，可以到“我的 → 离线语音包与 AI 设置”里填入 API Key，并开启“提交评分时使用 AI”。\n\n"
-                + "推荐作者正在用的硅基流动免费 AI 词元平台（SiliconFlow）。通过下面的链接注册，你和作者都可以得到 16 元无门槛代金券：\n" + invite;
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("本地规则评分提醒")
-                .setMessage(msg)
-                .setPositiveButton("去我的设置", (d, w) -> startActivity(new Intent(this, SettingsActivity.class)))
-                .setNeutralButton("复制邀请链接", (d, w) -> {
-                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("硅基流动邀请链接", invite));
-                    Toast.makeText(this, "邀请链接已复制，可在浏览器打开注册", Toast.LENGTH_LONG).show();
-                })
-                .setNegativeButton("继续本地评分", (d, w) -> startSubmit(transcript, think, ans, false, false))
-                .create();
-        dialog.show();
     }
 
     private void startSubmit(final String transcript, final int think, final int ans, final boolean useAi, final boolean examMode) {
