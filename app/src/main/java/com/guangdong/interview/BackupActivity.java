@@ -65,9 +65,9 @@ public class BackupActivity extends Activity {
         info.addView(head);
 
         String[][] rows = {
-                {"会备份", "收藏题目、收藏笔记与分组、错题本、全部练习记录与评分、每日学习计划、答题框架星标"},
+                {"会备份", "收藏题目、收藏笔记与分组、我的摘抄与分组、错题本、全部练习记录与评分、每日学习计划、答题框架星标"},
                 {"不会备份", "AI 服务商 API Key（安全考虑）、录音文件（缓存）、题库本身（安装包已内置）"},
-                {"恢复方式", "覆盖导入：恢复后本机现有收藏、错题、记录和计划会被备份文件替换"}
+                {"恢复方式", "覆盖导入：恢复后本机现有收藏、摘抄、错题、记录和计划会被备份文件替换"}
         };
         for (String[] row : rows) {
             TextView label = Ui.text(this, row[0], 12, row[0].equals("不会备份") ? Ui.ORANGE : Ui.BLUE, true);
@@ -85,7 +85,7 @@ public class BackupActivity extends Activity {
         stat.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
         stat.addView(Ui.text(this, "当前本机数据", 12, Ui.MUTED, false));
         Models.Stats st = store.stats();
-        TextView count = Ui.titleText(this, "收藏 " + store.favoriteCount() + " · 错题 " + store.wrongCount() + " · 练习 " + st.count + " 次", 15, Ui.TEXT);
+        TextView count = Ui.titleText(this, "收藏 " + store.favoriteCount() + " · 摘抄 " + store.excerptCount() + " · 错题 " + store.wrongCount() + " · 练习 " + st.count + " 次", 15, Ui.TEXT);
         count.setPadding(0, Ui.dp(this, 5), 0, 0);
         stat.addView(count);
         String last = StudyPlan.lastBackupAt(this);
@@ -193,9 +193,10 @@ public class BackupActivity extends Activity {
             final int records = root.optJSONArray("records") == null ? 0 : root.optJSONArray("records").length();
             final int favs = root.optJSONArray("favorites") == null ? 0 : root.optJSONArray("favorites").length();
             final int wrong = root.optJSONArray("wrong_questions") == null ? 0 : root.optJSONArray("wrong_questions").length();
+            final int excerpts = root.optJSONArray("excerpts") == null ? 0 : root.optJSONArray("excerpts").length();
             new AlertDialog.Builder(this)
                     .setTitle("恢复备份？")
-                    .setMessage("备份包含 " + favs + " 条收藏、" + wrong + " 道错题、" + records + " 条练习记录。\n\n恢复会覆盖本机现有的收藏、错题、练习记录和学习计划，且无法撤销。")
+                    .setMessage("备份包含 " + favs + " 条收藏、" + excerpts + " 条摘抄、" + wrong + " 道错题、" + records + " 条练习记录。\n\n恢复会覆盖本机现有的收藏、摘抄、错题、练习记录和学习计划，且无法撤销。")
                     .setPositiveButton("覆盖恢复", (d, w) -> doImport(root))
                     .setNegativeButton("取消", null).show();
         } catch (Exception e) {

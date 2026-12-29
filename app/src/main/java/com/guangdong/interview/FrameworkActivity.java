@@ -2,6 +2,7 @@ package com.guangdong.interview;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -24,6 +25,7 @@ public class FrameworkActivity extends Activity {
     private final Set<Integer> expanded = new HashSet<>();
     private boolean onlyStar = false;
     private SharedPreferences sp;
+    private DataStore store;
 
     private static final String[][] CARDS = {
             {"综合分析 · 社会现象/政策评价", "表态—分析—问题—对策",
@@ -107,9 +109,23 @@ public class FrameworkActivity extends Activity {
                     "【避坑】开头绕太久、结尾喊口号、时间到了还在展开。"}
     };
 
+    /** 每个框架配 3 道现有题库真题演示；题库缺失的题目会自动跳过。 */
+    private static final String[][] DEMO_IDS = {
+            {"gd-2026-sy-54", "gd-2026-sy-68", "gd-2026-sy-59"},
+            {"gd-2024-x0014", "gdsy-2026-0013", "gd-2023-0020"},
+            {"gd-2026-sy-45", "gd-2026-sy-67", "gd-2026-sy-61"},
+            {"gd-2026-sy-51", "gd-2026-sy-55", "gd-2026-sy-53"},
+            {"gd-2026-sy-22", "gd-2026-sy-03", "gd-2026-sy-70"},
+            {"gkz-gd-1210", "gdsy-2026-0019", "gd-2025-sy-33"},
+            {"gd-2023-0024", "gd-2023-0026", "gd-2022-0030"},
+            {"gd-2026-sy-56", "gd-2026-sy-57", "gd-2026-sy-69"}
+    };
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         Ui.initWindow(this);
+        store = DataStore.get(this);
+        store.load();
         sp = getSharedPreferences("framework_prefs", Context.MODE_PRIVATE);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -158,8 +174,9 @@ public class FrameworkActivity extends Activity {
         it.setOrientation(LinearLayout.VERTICAL);
         it.setPadding(Ui.dp(this, 11), 0, 0, 0);
         it.addView(Ui.titleText(this, "考前速背 · 先框架后表达", 15, Ui.TEXT));
-        TextView ids = Ui.text(this, "卡片默认折叠，先自己回忆再看答案；点星标可收藏重点。", 11, Ui.MUTED, false);
+        TextView ids = Ui.text(this, "卡片默认折叠，先自己回忆再看答案；展开后每个框架配 3 道真题演示，点星标可收藏重点。", 11, Ui.MUTED, false);
         ids.setPadding(0, Ui.dp(this, 2), 0, 0);
+        ids.setLineSpacing(Ui.dp(this, 3), 1f);
         it.addView(ids);
         intro.addView(it, new LinearLayout.LayoutParams(0, -2, 1));
         addCard(p, intro, 12);
@@ -191,13 +208,16 @@ public class FrameworkActivity extends Activity {
             shown++;
             LinearLayout card = Ui.card(this);
             card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+
             LinearLayout head = new LinearLayout(this);
             head.setOrientation(LinearLayout.HORIZONTAL);
             head.setGravity(Gravity.CENTER_VERTICAL);
+            head.setClickable(true);
+            head.setFocusable(true);
             LinearLayout titles = new LinearLayout(this);
             titles.setOrientation(LinearLayout.VERTICAL);
             titles.addView(Ui.titleText(this, CARDS[i][0], 15.5f, Ui.TEXT));
-            TextView sum = Ui.text(this, CARDS[i][1], 11, Ui.BLUE, true);
+            TextView sum = Ui.text(this, CARDS[i][1] + " · 3 道真题演示", 11, Ui.BLUE, true);
             sum.setPadding(0, Ui.dp(this, 3), 0, 0);
             titles.addView(sum);
             head.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
@@ -210,20 +230,22 @@ public class FrameworkActivity extends Activity {
             head.addView(chevron, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
             card.addView(head);
 
-            TextView body = Ui.text(this, CARDS[i][2], 13.5f, Ui.TEXT_SOFT, false);
-            body.setLineSpacing(Ui.dp(this, 5), 1f);
-            body.setTextIsSelectable(true);
             boolean isOpen = expanded.contains(idx);
-            body.setVisibility(isOpen ? View.VISIBLE : View.GONE);
             chevron.setRotation(isOpen ? 180f : 0f);
-            body.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 2));
-            card.addView(body);
-            card.setClickable(true);
-            card.setFocusable(true);
-            card.setOnClickListener(v -> {
+
+            // 展开区：分节排版 + 真题演示
+            LinearLayout detail = new LinearLayout(this);
+            detail.setOrientation(LinearLayout.VERTICAL);
+            detail.setVisibility(isOpen ? View.VISIBLE : View.GONE);
+            detail.setPadding(0, Ui.dp(this, 10), 0, 0);
+            renderFrameworkBody(detail, CARDS[i][2]);
+            renderDemoSection(detail, i);
+            card.addView(detail);
+
+            head.setOnClickListener(v -> {
                 boolean opening = !expanded.contains(idx);
                 if (opening) expanded.add(idx); else expanded.remove(idx);
-                body.setVisibility(opening ? View.VISIBLE : View.GONE);
+                detail.setVisibility(opening ? View.VISIBLE : View.GONE);
                 chevron.setRotation(opening ? 180f : 0f);
             });
             addCard(p, card, 10);
@@ -241,6 +263,124 @@ public class FrameworkActivity extends Activity {
             addCard(p, empty, 10);
         }
         scrollView.post(() -> scrollView.scrollTo(0, keepY));
+    }
+
+    /** 把框架正文按【小节】拆开，每节单独成段，避免一整块文字挤在一起。 */
+    private void renderFrameworkBody(LinearLayout parent, String raw) {
+        String[] lines = raw == null ? new String[0] : raw.split("\n");
+        boolean firstSection = true;
+        for (String line : lines) {
+            String t = line == null ? "" : line.trim();
+            if (t.isEmpty()) continue;
+            if (t.startsWith("【")) {
+                int close = t.indexOf('】');
+                if (close > 0) {
+                    String label = t.substring(0, close + 1);
+                    String rest = t.substring(close + 1).trim();
+                    TextView h = Ui.text(this, label, 13, Ui.BLUE, true);
+                    h.setPadding(0, Ui.dp(this, firstSection ? 2 : 10), 0, Ui.dp(this, 3));
+                    parent.addView(h);
+                    firstSection = false;
+                    if (!rest.isEmpty()) parent.addView(bodyLine(rest));
+                    continue;
+                }
+            }
+            parent.addView(bodyLine(t));
+        }
+    }
+
+    private TextView bodyLine(String text) {
+        TextView b = Ui.text(this, text, 13.5f, Ui.TEXT_SOFT, false);
+        b.setLineSpacing(Ui.dp(this, 5), 1f);
+        b.setPadding(Ui.dp(this, 2), 0, 0, Ui.dp(this, 4));
+        return b;
+    }
+
+    private void renderDemoSection(LinearLayout parent, int cardIndex) {
+        View sep = Ui.divider(this);
+        LinearLayout.LayoutParams sepLp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 1));
+        sepLp.topMargin = Ui.dp(this, 8);
+        sepLp.bottomMargin = Ui.dp(this, 11);
+        parent.addView(sep, sepLp);
+
+        String[] ids = cardIndex >= 0 && cardIndex < DEMO_IDS.length ? DEMO_IDS[cardIndex] : new String[0];
+        java.util.List<Models.Question> demos = new java.util.ArrayList<>();
+        for (String id : ids) {
+            Models.Question q = store == null ? null : store.question(id);
+            if (q != null) demos.add(q);
+        }
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(Ui.tag(this, "真题演示", Ui.BLUE_SOFT, Ui.BLUE));
+        TextView hint = Ui.text(this, " " + demos.size() + " 道 · 从现有题库选取", 11, Ui.MUTED, false);
+        head.addView(hint);
+        parent.addView(head, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 8)));
+
+        if (demos.isEmpty()) {
+            TextView none = Ui.text(this, "当前题库暂未匹配到演示题。", 12, Ui.MUTED, false);
+            parent.addView(none);
+            return;
+        }
+        for (int i = 0; i < demos.size(); i++) {
+            View demo = demoCard(demos.get(i), i);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.bottomMargin = Ui.dp(this, 9);
+            parent.addView(demo, lp);
+        }
+    }
+
+    private View demoCard(final Models.Question q, int index) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Ui.rounded(Color.parseColor("#F7F9FD"), 13, this));
+        box.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        box.setClickable(true);
+        box.setFocusable(true);
+
+        FlowLayout meta = Ui.flow(this);
+        meta.setGaps(6, 5);
+        meta.addFlow(Ui.tag(this, "演示 " + (index + 1), Ui.BLUE_SOFT, Ui.BLUE), 0, 0);
+        if (q.year > 0) meta.addFlow(Ui.tag(this, q.year + "年", Ui.SECONDARY, Ui.TEXT_SOFT), 0, 0);
+        if (q.category != null && !q.category.isEmpty()) meta.addFlow(Ui.tag(this, q.category, Ui.SECONDARY, Ui.MUTED), 0, 0);
+        if (q.examType != null && !q.examType.isEmpty()) meta.addFlow(Ui.tag(this, q.examType, Ui.SECONDARY, Ui.MUTED), 0, 0);
+        box.addView(meta);
+
+        TextView title = Ui.text(this, q.title, 14, Ui.TEXT, true);
+        title.setLineSpacing(Ui.dp(this, 5), 1f);
+        title.setPadding(0, Ui.dp(this, 7), 0, Ui.dp(this, 7));
+        box.addView(title);
+
+        String approach = q.answer == null || q.answer.approach == null ? "" : q.answer.approach.trim();
+        if (!approach.isEmpty()) {
+            TextView label = Ui.text(this, "怎么套这个框架", 11, Ui.BLUE, true);
+            box.addView(label);
+            TextView text = Ui.text(this, approach, 13, Ui.TEXT_SOFT, false);
+            text.setLineSpacing(Ui.dp(this, 5), 1f);
+            text.setPadding(0, Ui.dp(this, 3), 0, Ui.dp(this, 7));
+            box.addView(text);
+        }
+
+        String tips = q.answer == null || q.answer.tips == null ? "" : q.answer.tips.trim();
+        if (!tips.isEmpty()) {
+            TextView label = Ui.text(this, "亮点与避坑", 11, Ui.ORANGE, true);
+            box.addView(label);
+            TextView text = Ui.text(this, tips, 12.5f, Ui.MUTED, false);
+            text.setLineSpacing(Ui.dp(this, 4), 1f);
+            text.setPadding(0, Ui.dp(this, 3), 0, Ui.dp(this, 4));
+            box.addView(text);
+        }
+
+        TextView more = Ui.text(this, "查看完整答案 ›", 12, Ui.BLUE, true);
+        more.setGravity(Gravity.END);
+        more.setPadding(0, Ui.dp(this, 4), 0, 0);
+        box.addView(more, new LinearLayout.LayoutParams(-1, -2));
+
+        box.setOnClickListener(v -> {
+            if (q == null || q.id == null || q.id.isEmpty()) return;
+            startActivity(new Intent(this, QuestionDetailActivity.class).putExtra("qid", q.id));
+        });
+        return box;
     }
 
     private void addCard(LinearLayout parent, View child, int bottomDp) {

@@ -489,6 +489,90 @@ public final class DataStore {
         return out;
     }
 
+    // ==================== 我的摘抄 ====================
+    public long addExcerpt(String qid, String questionTitle, String source, String section, String text, String note, String group) {
+        String clean = text == null ? "" : text.trim();
+        if (clean.isEmpty()) return -1;
+        long now = System.currentTimeMillis();
+        ContentValues v = new ContentValues();
+        v.put("question_id", qid == null ? "" : qid);
+        v.put("question_title", questionTitle == null ? "" : questionTitle.trim());
+        v.put("source", source == null ? "" : source.trim());
+        v.put("section", section == null ? "" : section.trim());
+        v.put("text", clean);
+        v.put("note", note == null ? "" : note.trim());
+        v.put("group_name", group == null ? "" : group.trim());
+        v.put("created_at", now);
+        v.put("updated_at", now);
+        return db.getWritableDatabase().insert("excerpts", null, v);
+    }
+
+    public void updateExcerpt(long id, String text, String note, String group) {
+        ContentValues v = new ContentValues();
+        v.put("text", text == null ? "" : text.trim());
+        v.put("note", note == null ? "" : note.trim());
+        v.put("group_name", group == null ? "" : group.trim());
+        v.put("updated_at", System.currentTimeMillis());
+        db.getWritableDatabase().update("excerpts", v, "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public void deleteExcerpt(long id) {
+        db.getWritableDatabase().delete("excerpts", "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public int excerptCount() {
+        Cursor c = db.getReadableDatabase().rawQuery("SELECT COUNT(*) FROM excerpts", null);
+        int n = c.moveToFirst() ? c.getInt(0) : 0;
+        c.close();
+        return n;
+    }
+
+    public List<String> excerptGroups() {
+        List<String> out = new ArrayList<>();
+        Cursor c = db.getReadableDatabase().rawQuery("SELECT DISTINCT TRIM(group_name) FROM excerpts WHERE TRIM(COALESCE(group_name,''))<>'' ORDER BY TRIM(group_name) COLLATE NOCASE", null);
+        while (c.moveToNext()) {
+            String g = c.getString(0);
+            if (g != null && !g.isEmpty() && !out.contains(g)) out.add(g);
+            if (out.size() >= 30) break;
+        }
+        c.close();
+        return out;
+    }
+
+    public List<Models.Excerpt> excerpts(String group) {
+        List<Models.Excerpt> out = new ArrayList<>();
+        String where = null;
+        String[] args = null;
+        if (group != null && !group.isEmpty() && !"all".equals(group)) {
+            if ("未分组".equals(group)) where = "TRIM(COALESCE(group_name,''))=''";
+            else { where = "TRIM(group_name)=?"; args = new String[]{group}; }
+        }
+        Cursor c = db.getReadableDatabase().query("excerpts", null, where, args, null, null, "created_at DESC, id DESC");
+        while (c.moveToNext()) {
+            Models.Excerpt e = new Models.Excerpt();
+            e.id = c.getLong(c.getColumnIndexOrThrow("id"));
+            e.questionId = optString(c, "question_id");
+            e.questionTitle = optString(c, "question_title");
+            e.source = optString(c, "source");
+            e.section = optString(c, "section");
+            e.text = optString(c, "text");
+            e.note = optString(c, "note");
+            e.group = optString(c, "group_name");
+            e.createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"));
+            e.updatedAt = c.getLong(c.getColumnIndexOrThrow("updated_at"));
+            out.add(e);
+        }
+        c.close();
+        return out;
+    }
+
+    private static String optString(Cursor c, String col) {
+        int i = c.getColumnIndex(col);
+        if (i < 0) return "";
+        String s = c.getString(i);
+        return s == null ? "" : s;
+    }
+
     // ==================== 错题本 ====================
     public boolean isWrong(String qid) {
         if (qid == null) return false;
@@ -636,6 +720,17 @@ public final class DataStore {
             wrong.put(o);
         }
         c.close(); root.put("wrong_questions", wrong);
+        JSONArray excerpts = new JSONArray();
+        c = db.getReadableDatabase().rawQuery("SELECT question_id,question_title,source,section,text,note,group_name,created_at,updated_at FROM excerpts ORDER BY created_at ASC", null);
+        while (c.moveToNext()) {
+            JSONObject o = new JSONObject();
+            o.put("question_id", c.getString(0)); o.put("question_title", c.getString(1));
+            o.put("source", c.getString(2)); o.put("section", c.getString(3));
+            o.put("text", c.getString(4)); o.put("note", c.getString(5));
+            o.put("group_name", c.getString(6)); o.put("created_at", c.getLong(7)); o.put("updated_at", c.getLong(8));
+            excerpts.put(o);
+        }
+        c.close(); root.put("excerpts", excerpts);
         return root;
     }
 
@@ -647,6 +742,7 @@ public final class DataStore {
             w.delete("records", null, null);
             w.delete("favorites", null, null);
             w.delete("wrong_questions", null, null);
+            w.delete("excerpts", null, null);
             JSONArray records = root.optJSONArray("records");
             if (records != null) for (int i = 0; i < records.length(); i++) {
                 JSONObject o = records.getJSONObject(i);
@@ -678,6 +774,19 @@ public final class DataStore {
                 v.put("created_at", o.optLong("created_at", System.currentTimeMillis())); v.put("updated_at", o.optLong("updated_at", System.currentTimeMillis()));
                 w.insertWithOnConflict("wrong_questions", null, v, SQLiteDatabase.CONFLICT_REPLACE);
             }
+            JSONArray excerpts = root.optJSONArray("excerpts");
+            if (excerpts != null) for (int i = 0; i < excerpts.length(); i++) {
+                JSONObject o = excerpts.getJSONObject(i);
+                String text = o.optString("text", "").trim();
+                if (text.isEmpty()) continue;
+                ContentValues v = new ContentValues();
+                v.put("question_id", o.optString("question_id")); v.put("question_title", o.optString("question_title"));
+                v.put("source", o.optString("source")); v.put("section", o.optString("section"));
+                v.put("text", text); v.put("note", o.optString("note")); v.put("group_name", o.optString("group_name"));
+                long created = o.optLong("created_at", System.currentTimeMillis());
+                v.put("created_at", created); v.put("updated_at", o.optLong("updated_at", created));
+                w.insert("excerpts", null, v);
+            }
             w.setTransactionSuccessful();
         } finally { w.endTransaction(); }
     }
@@ -686,11 +795,12 @@ public final class DataStore {
     public void closeDb() { db.close(); }
 
     private static class DBHelper extends SQLiteOpenHelper {
-        DBHelper(Context c) { super(c, "local_interview.db", null, 4); }
+        DBHelper(Context c) { super(c, "local_interview.db", null, 5); }
         @Override public void onCreate(SQLiteDatabase db) {
             createRecords(db);
             createFavorites(db);
             createWrong(db);
+            createExcerpts(db);
         }
         private void createRecords(SQLiteDatabase db) {
             db.execSQL("CREATE TABLE records (" +
@@ -707,6 +817,10 @@ public final class DataStore {
         private void createWrong(SQLiteDatabase db) {
             db.execSQL("CREATE TABLE IF NOT EXISTS wrong_questions (question_id TEXT PRIMARY KEY, wrong_count INTEGER DEFAULT 1, streak INTEGER DEFAULT 0, reason TEXT DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
         }
+        private void createExcerpts(SQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS excerpts (id INTEGER PRIMARY KEY AUTOINCREMENT, question_id TEXT DEFAULT '', question_title TEXT DEFAULT '', source TEXT DEFAULT '', section TEXT DEFAULT '', text TEXT NOT NULL, note TEXT DEFAULT '', group_name TEXT DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_excerpts_created ON excerpts(created_at DESC)");
+        }
         @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
             if (oldVersion < 2) {
                 try { db.execSQL("ALTER TABLE records ADD COLUMN mode TEXT NOT NULL DEFAULT 'single'"); } catch (Exception ignored) {}
@@ -719,6 +833,7 @@ public final class DataStore {
                 try { db.execSQL("ALTER TABLE favorites ADD COLUMN updated_at INTEGER DEFAULT 0"); } catch (Exception ignored) {}
                 createWrong(db);
             }
+            if (oldVersion < 5) createExcerpts(db);
         }
     }
 }

@@ -4,7 +4,10 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.view.ActionMode;
 import android.view.Gravity;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -207,6 +210,12 @@ public class QuestionDetailActivity extends Activity {
                 {"三", "参考答案", q.answer.answer, "#16845B", "#E8F7EF"},
                 {"四", "亮点与易失分点", q.answer.tips, "#C56A07", "#FFF4E5"}
         };
+        LinearLayout excerptTip = Ui.softCard(this);
+        excerptTip.setPadding(Ui.dp(this, 12), Ui.dp(this, 9), Ui.dp(this, 12), Ui.dp(this, 9));
+        TextView excerptTipText = Ui.text(this, "划词摘抄：长按选中答案里的好句，点「加入摘抄」；也可以点每段右上角「摘抄本段」。", 11.5f, Ui.MUTED, false);
+        excerptTipText.setLineSpacing(Ui.dp(this, 4), 1f);
+        excerptTip.addView(excerptTipText);
+        answerBody.addView(excerptTip, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 10)));
         for (String[] part : parts) {
             LinearLayout card = answerCard(part[0], part[1], part[2], Color.parseColor(part[3]), Color.parseColor(part[4]));
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
@@ -258,14 +267,60 @@ public class QuestionDetailActivity extends Activity {
         header.addView(idx);
         TextView tt = Ui.text(this, title, 14, accent, true);
         tt.setPadding(Ui.dp(this, 9), 0, 0, 0);
-        header.addView(tt);
+        String cleanBody = body == null || body.trim().isEmpty() ? "暂无内容" : body.trim();
+        if (!"暂无内容".equals(cleanBody)) {
+            TextView clipBtn = Ui.text(this, "摘抄本段", 11, accent, true);
+            clipBtn.setGravity(Gravity.CENTER);
+            clipBtn.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
+            clipBtn.setBackground(Ui.rounded(Color.WHITE, 999, this));
+            clipBtn.setClickable(true);
+            clipBtn.setFocusable(true);
+            clipBtn.setOnClickListener(v -> ExcerptHelper.showSaveDialog(this, store, q, title, cleanBody));
+            header.addView(tt, new LinearLayout.LayoutParams(0, -2, 1));
+            header.addView(clipBtn, new LinearLayout.LayoutParams(-2, -2));
+        } else {
+            header.addView(tt, new LinearLayout.LayoutParams(0, -2, 1));
+        }
         card.addView(header, Ui.lpMargins(-1, -2, 0, 0, 0, 0));
-        TextView b = Ui.text(this, body == null || body.trim().isEmpty() ? "暂无内容" : body.trim(), 14, Ui.TEXT_SOFT, false);
+        TextView b = Ui.text(this, cleanBody, 14, Ui.TEXT_SOFT, false);
         b.setLineSpacing(Ui.dp(this, 6), 1f);
         b.setTextIsSelectable(true);
         b.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 14));
+        if (!"暂无内容".equals(cleanBody)) attachExcerptSelection(b, title, cleanBody);
         card.addView(b);
         return card;
+    }
+
+    /** 在系统“复制/全选”旁增加“加入摘抄”，把用户划选的文字保存到我的摘抄。 */
+    private void attachExcerptSelection(TextView tv, String section, String fullText) {
+        final int menuId = 0x7f0fe001;
+        tv.setCustomSelectionActionModeCallback(new ActionMode.Callback() {
+            @Override public boolean onCreateActionMode(ActionMode mode, Menu menu) {
+                MenuItem item = menu.add(Menu.NONE, menuId, 100, "加入摘抄");
+                item.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+                return true;
+            }
+            @Override public boolean onPrepareActionMode(ActionMode mode, Menu menu) { return false; }
+            @Override public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
+                if (item.getItemId() != menuId) return false;
+                int start = tv.getSelectionStart();
+                int end = tv.getSelectionEnd();
+                if (start > end) { int tmp = start; start = end; end = tmp; }
+                if (start < 0 || end <= start || end > tv.getText().length()) {
+                    Toast.makeText(QuestionDetailActivity.this, "请先长按选中要摘抄的文字", Toast.LENGTH_SHORT).show();
+                    return true;
+                }
+                String picked = tv.getText().subSequence(start, end).toString().trim();
+                mode.finish();
+                if (picked.isEmpty()) {
+                    Toast.makeText(QuestionDetailActivity.this, "选中的内容为空，请重新选择", Toast.LENGTH_SHORT).show();
+                } else {
+                    ExcerptHelper.showSaveDialog(QuestionDetailActivity.this, store, q, section, picked);
+                }
+                return true;
+            }
+            @Override public void onDestroyActionMode(ActionMode mode) {}
+        });
     }
 
     private void addDimGroup(LinearLayout parent, String label, int max, String[][] dims) {

@@ -31,7 +31,7 @@ public class GuangdongActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
-        root.addView(Ui.topBar(this, "广东真题", true, this::finish));
+        root.addView(Ui.topBar(this, "每年真题", true, this::finish));
 
         ScrollView sv = new ScrollView(this);
         Ui.pageBg(sv);
@@ -55,7 +55,7 @@ public class GuangdongActivity extends Activity {
         chip.setPadding(Ui.dp(this, 10), Ui.dp(this, 5), Ui.dp(this, 10), Ui.dp(this, 5));
         chip.setBackground(Ui.rounded(Color.parseColor("#47FFFFFF"), 999, this));
         hero.addView(chip, new LinearLayout.LayoutParams(-2, -2));
-        TextView title = Ui.titleText(this, "按年份刷广东真题", 27, Color.WHITE);
+        TextView title = Ui.titleText(this, "按年份刷历年真题", 27, Color.WHITE);
         title.setPadding(0, Ui.dp(this, 10), 0, 0);
         hero.addView(title);
         TextView desc = Ui.text(this, "2013—2026 · 当前筛选共 " + total + " 道", 12, Color.parseColor("#E7F0FF"), false);
@@ -121,7 +121,7 @@ public class GuangdongActivity extends Activity {
         }
 
         if (total == 0) {
-            TextView none = Ui.text(this, "当前考试类型下暂无广东真题，切换到“全部真题”查看其他年份。", 12, Ui.MUTED, false);
+            TextView none = Ui.text(this, "当前考试类型下暂无历年真题，切换到“全部真题”查看其他年份。", 12, Ui.MUTED, false);
             none.setGravity(Gravity.CENTER);
             none.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
             none.setBackground(Ui.rounded(Color.parseColor("#E9EEF6"), 14, this));

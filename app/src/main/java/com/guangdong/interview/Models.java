@@ -122,6 +122,13 @@ public final class Models {
         public Evaluation evaluation = new Evaluation();
     }
 
+    public static class Excerpt {
+        public long id = 0;
+        public String questionId = "", questionTitle = "", source = "", section = "";
+        public String text = "", note = "", group = "";
+        public long createdAt = 0, updatedAt = 0;
+    }
+
     public static class WrongEntry {
         public Question question;
         public int wrongCount = 1, streak = 0;

@@ -315,24 +315,6 @@ public class MainActivity extends Activity {
             right.setOrientation(LinearLayout.HORIZONTAL);
             right.setGravity(Gravity.CENTER_VERTICAL);
 
-            View div = Ui.divider(this);
-            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(Ui.dp(this, 1), Ui.dp(this, 18));
-            dlp.rightMargin = Ui.dp(this, 10);
-            right.addView(div, dlp);
-
-            LinearLayout tagWrap = new LinearLayout(this);
-            tagWrap.setOrientation(LinearLayout.VERTICAL);
-            tagWrap.setGravity(Gravity.CENTER_HORIZONTAL);
-            TextView tag = Ui.text(this, "面试", 14, Ui.BLUE, true);
-            tag.setSingleLine(true);
-            tagWrap.addView(tag, new LinearLayout.LayoutParams(-2, -2));
-            View underline = new View(this);
-            underline.setBackgroundColor(Ui.BLUE);
-            tagWrap.addView(underline, Ui.lpMargins(Ui.dp(this, 22), Ui.dp(this, 2), 0, Ui.dp(this, 4), 0, 0));
-            LinearLayout.LayoutParams tagLp = new LinearLayout.LayoutParams(-2, -2);
-            tagLp.rightMargin = Ui.dp(this, 12);
-            right.addView(tagWrap, tagLp);
-
             LinearLayout searchBtn = Ui.iconTile(this, R.drawable.ic_search, Color.parseColor("#F1F5FC"), Ui.TEXT, 36, 999);
             searchBtn.setOnClickListener(v -> startActivity(new Intent(this, SearchActivity.class)));
             right.addView(searchBtn, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
@@ -560,7 +542,7 @@ public class MainActivity extends Activity {
         quickCard.setPadding(Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12));
         LinearLayout quickRow = new LinearLayout(this);
         quickRow.setOrientation(LinearLayout.HORIZONTAL);
-        String[] qLabels = {"广东真题", "整套模拟", "题库刷题", "继续练习", "我的记录"};
+        String[] qLabels = {"每年真题", "整套模拟", "题库刷题", "继续练习", "我的记录"};
         int[] qIcons = {R.drawable.ic_book, R.drawable.ic_layers, R.drawable.ic_library, R.drawable.ic_clock, R.drawable.ic_history};
         for (int i = 0; i < qLabels.length; i++) {
             final int idx = i;
@@ -1464,7 +1446,7 @@ public class MainActivity extends Activity {
         addServiceRow(services, R.drawable.ic_file, "错题本（" + store.wrongCount() + "）", false, v -> startActivity(new Intent(this, WrongBookActivity.class)));
         addServiceRow(services, R.drawable.ic_clock, "每日学习计划与提醒", false, v -> startActivity(new Intent(this, PlanActivity.class)));
         addServiceRow(services, R.drawable.ic_book, "答题框架与考前速背", false, v -> startActivity(new Intent(this, FrameworkActivity.class)));
-        addServiceRow(services, R.drawable.ic_star, "我的收藏与笔记（" + store.favoriteCount() + "）", false, v -> startActivity(new Intent(this, FavoritesActivity.class)));
+        addServiceRow(services, R.drawable.ic_star, "收藏与摘抄（" + store.favoriteCount() + " 题）", false, v -> startActivity(new Intent(this, FavoritesActivity.class)));
         addServiceRow(services, R.drawable.ic_history, "本地备份与恢复", false, v -> startActivity(new Intent(this, BackupActivity.class)));
         addServiceRow(services, R.drawable.ic_sparkles, "离线语音包与 AI 设置", false, v -> startActivity(new Intent(this, SettingsActivity.class)));
         addServiceRow(services, R.drawable.ic_user, "个人资料与学习数据", false, v -> startActivity(new Intent(this, ProfileActivity.class)));
