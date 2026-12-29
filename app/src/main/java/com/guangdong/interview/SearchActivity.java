@@ -34,6 +34,8 @@ public class SearchActivity extends Activity {
     private String[] tokens = new String[0];
     private List<Models.Question> allResults = new ArrayList<>();
     private int limit = 20;
+    private boolean unitMode = false;
+    private FlowLayout modeRow;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -53,14 +55,14 @@ public class SearchActivity extends Activity {
         p.setBackgroundColor(Color.TRANSPARENT);
 
         p.addView(Ui.titleText(this, "真题搜索", 24, Ui.TEXT));
-        TextView sub = Ui.text(this, "覆盖全部 " + store.questionCount() + " 道真题 · 支持题干与材料关键词、句子检索", 12, Ui.MUTED, false);
-        sub.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 12));
+        TextView sub = Ui.text(this, "覆盖全部 " + store.questionCount() + " 道真题 · 支持题干关键词，也可按面试单位检索", 12, Ui.MUTED, false);
+        sub.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 10));
         p.addView(sub);
 
         LinearLayout searchRow = new LinearLayout(this);
         searchRow.setOrientation(LinearLayout.HORIZONTAL);
         searchRow.setGravity(Gravity.CENTER_VERTICAL);
-        input = Ui.input(this, "输入题干一句话或关键词", 1);
+        input = Ui.input(this, "输入题干一句话、关键词或面试单位", 1);
         input.setSingleLine(true);
         input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         input.setTextSize(15);
@@ -71,7 +73,20 @@ public class SearchActivity extends Activity {
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
         slp.leftMargin = Ui.dp(this, 8);
         searchRow.addView(searchBtn, slp);
-        p.addView(searchRow, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 10)));
+        p.addView(searchRow, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 8)));
+
+        LinearLayout modeLine = new LinearLayout(this);
+        modeLine.setOrientation(LinearLayout.HORIZONTAL);
+        modeLine.setGravity(Gravity.CENTER_VERTICAL);
+        TextView modeLabel = Ui.text(this, "搜索范围", 11, Ui.MUTED, false);
+        modeLine.addView(modeLabel);
+        modeRow = Ui.flow(this);
+        modeRow.setGaps(6, 4);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, -2, 1);
+        mlp.leftMargin = Ui.dp(this, 8);
+        modeLine.addView(modeRow, mlp);
+        p.addView(modeLine, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 4)));
+        renderModeRow();
 
         input.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
@@ -91,12 +106,34 @@ public class SearchActivity extends Activity {
         renderEmpty();
     }
 
+    private void renderModeRow() {
+        if (modeRow == null) return;
+        modeRow.removeAllViews();
+        TextView all = Ui.chip(this, "综合搜索", !unitMode);
+        all.setOnClickListener(v -> setUnitMode(false));
+        modeRow.addFlow(all, 0, 0);
+        TextView unit = Ui.chip(this, "面试单位", unitMode);
+        unit.setOnClickListener(v -> setUnitMode(true));
+        modeRow.addFlow(unit, 0, 0);
+    }
+
+    private void setUnitMode(boolean unit) {
+        if (unitMode == unit) return;
+        unitMode = unit;
+        renderModeRow();
+        input.setHint(unit
+                ? "输入面试单位/系统，如 人社厅、卫健委、林业局、乡镇"
+                : "输入题干一句话、关键词或面试单位");
+        if (!input.getText().toString().trim().isEmpty()) doSearch();
+        else renderEmpty();
+    }
+
     private void doSearch() {
         String raw = input.getText().toString().trim();
         if (raw.length() > 80) raw = raw.substring(0, 80);
         if (raw.isEmpty()) {
             query = "";
-            Toast.makeText(this, "请输入关键词或题目中的一句话", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, unitMode ? "请输入面试单位名称或关键词" : "请输入关键词或题目中的一句话", Toast.LENGTH_SHORT).show();
             renderEmpty();
             return;
         }
@@ -105,7 +142,7 @@ public class SearchActivity extends Activity {
         query = raw;
         limit = 20;
         tokens = tokenize(raw);
-        allResults = store.searchRanked(raw, 0);
+        allResults = unitMode ? store.searchByUnit(raw, 0) : store.searchRanked(raw, 0);
         renderResults();
         if (scrollView != null) scrollView.post(() -> scrollView.scrollTo(0, 0));
     }
@@ -125,18 +162,22 @@ public class SearchActivity extends Activity {
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setPadding(Ui.dp(this, 18), Ui.dp(this, 28), Ui.dp(this, 18), Ui.dp(this, 26));
         card.addView(Ui.iconTile(this, R.drawable.ic_search, Ui.BLUE_SOFT, Ui.BLUE, 52, 999));
-        TextView title = Ui.titleText(this, "输入关键词搜索真题", 18, Ui.TEXT);
+        TextView title = Ui.titleText(this, unitMode ? "按面试单位搜索真题" : "输入关键词搜索真题", 18, Ui.TEXT);
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, Ui.dp(this, 12), 0, 0);
         card.addView(title);
-        TextView d = Ui.text(this, "支持按题干或材料中的一句话、几个关键词检索全部真题，并按相关度排序。", 13, Ui.MUTED, false);
+        TextView d = Ui.text(this, unitMode
+                ? "输入招录单位、主管部门、招考系统或考区，如 人社厅、卫健委、林业局、乡镇、公安；只匹配题目来源中的单位信息。"
+                : "支持按题干或材料中的一句话、几个关键词检索全部真题，并按相关度排序；也可切换上方“面试单位”搜索来源单位。", 13, Ui.MUTED, false);
         d.setGravity(Gravity.CENTER);
         d.setPadding(Ui.dp(this, 6), Ui.dp(this, 7), Ui.dp(this, 6), Ui.dp(this, 14));
         card.addView(d);
         FlowLayout row = Ui.flow(this);
         row.setGaps(8, 8);
         row.setGravity(Gravity.CENTER);
-        String[] suggestions = {"群众路线", "乡村振兴", "应急处理", "基层治理"};
+        String[] suggestions = unitMode
+                ? new String[]{"人社厅", "卫健委", "林业局", "退役军人", "乡镇", "公安"}
+                : new String[]{"群众路线", "乡村振兴", "应急处理", "基层治理"};
         for (String s : suggestions) {
             TextView chip = Ui.chip(this, s, false);
             chip.setOnClickListener(v -> {
@@ -162,7 +203,9 @@ public class SearchActivity extends Activity {
             title.setGravity(Gravity.CENTER);
             title.setPadding(0, Ui.dp(this, 12), 0, 0);
             card.addView(title);
-            TextView d = Ui.text(this, "没有找到包含“" + query + "”的题目，试试减少关键词、换一种表述，或去题库按地区、题型筛选。", 13, Ui.MUTED, false);
+            TextView d = Ui.text(this, unitMode
+                    ? "题目来源里暂时没有找到包含“" + query + "”的面试单位。可以只输入单位简称（如 人社厅、卫健委、林业局、乡镇），或切换到“综合搜索”按题干查找。"
+                    : "没有找到包含“" + query + "”的题目，试试减少关键词、换一种表述，或去题库按地区、题型筛选。", 13, Ui.MUTED, false);
             d.setGravity(Gravity.CENTER);
             d.setPadding(Ui.dp(this, 8), Ui.dp(this, 7), Ui.dp(this, 8), Ui.dp(this, 14));
             card.addView(d);
@@ -191,7 +234,9 @@ public class SearchActivity extends Activity {
         metaRow.setOrientation(LinearLayout.HORIZONTAL);
         metaRow.setGravity(Gravity.CENTER_VERTICAL);
         metaRow.setPadding(Ui.dp(this, 2), 0, Ui.dp(this, 2), Ui.dp(this, 10));
-        TextView count = Ui.text(this, "找到 " + allResults.size() + " 道与“" + query + "”相关的真题", 12, Ui.MUTED, false);
+        TextView count = Ui.text(this, unitMode
+                ? "找到 " + allResults.size() + " 道面试单位包含“" + query + "”的真题"
+                : "找到 " + allResults.size() + " 道与“" + query + "”相关的真题", 12, Ui.MUTED, false);
         count.setMaxLines(2);
         metaRow.addView(count, new LinearLayout.LayoutParams(0, -2, 1));
         metaRow.addView(Ui.text(this, "按相关度排序", 10.5f, Ui.MUTED, false));
@@ -235,19 +280,23 @@ public class SearchActivity extends Activity {
         title.setPadding(0, Ui.dp(this, 9), 0, Ui.dp(this, 5));
         c.addView(title);
 
-        TextView snippet = Ui.text(this, snippetFor(q), 12, Ui.MUTED, false);
-        snippet.setText(highlight(snippetFor(q)));
-        snippet.setMaxLines(2);
-        snippet.setEllipsize(TextUtils.TruncateAt.END);
-        snippet.setLineSpacing(Ui.dp(this, 4), 1f);
-        snippet.setPadding(0, 0, 0, Ui.dp(this, 8));
-        c.addView(snippet);
+        if (!unitMode) {
+            TextView snippet = Ui.text(this, snippetFor(q), 12, Ui.MUTED, false);
+            snippet.setText(highlight(snippetFor(q)));
+            snippet.setMaxLines(2);
+            snippet.setEllipsize(TextUtils.TruncateAt.END);
+            snippet.setLineSpacing(Ui.dp(this, 4), 1f);
+            snippet.setPadding(0, 0, 0, Ui.dp(this, 8));
+            c.addView(snippet);
+        }
 
         LinearLayout footer = new LinearLayout(this);
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setGravity(Gravity.CENTER_VERTICAL);
-        TextView metaText = Ui.text(this, (q.duration.isEmpty() ? "" : "参考 " + q.duration + " · ") + q.source, 11, Ui.MUTED, false);
-        metaText.setMaxLines(1);
+        TextView metaText = Ui.text(this, "", 11, Ui.MUTED, false);
+        String sourceLine = (q.duration.isEmpty() ? "" : "参考 " + q.duration + " · ") + "来源：" + q.source;
+        metaText.setText(highlight(sourceLine));
+        metaText.setMaxLines(unitMode ? 3 : 2);
         metaText.setEllipsize(TextUtils.TruncateAt.END);
         footer.addView(metaText, new LinearLayout.LayoutParams(0, -2, 1));
         TextView practice = Ui.smallButton(this, "去练习", true);

@@ -496,7 +496,7 @@ public class MainActivity extends Activity {
         searchText.setOrientation(LinearLayout.VERTICAL);
         searchText.setPadding(Ui.dp(this, 12), 0, 0, 0);
         searchText.addView(Ui.text(this, "真题搜索", 14, Ui.TEXT, true));
-        TextView ss = Ui.text(this, "输入题干或关键词，快速查找真题与解析", 11, Ui.MUTED, false);
+        TextView ss = Ui.text(this, "输入题干关键词或面试单位，快速查找真题与解析", 11, Ui.MUTED, false);
         ss.setPadding(0, Ui.dp(this, 2), 0, 0);
         ss.setSingleLine(true);
         ss.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -806,7 +806,7 @@ public class MainActivity extends Activity {
         st.setOrientation(LinearLayout.VERTICAL);
         st.setPadding(Ui.dp(this, 11), 0, 0, 0);
         st.addView(Ui.text(this, "真题搜索", 14, Ui.TEXT, true));
-        TextView bankSearchSub = Ui.text(this, "输入题干或关键词，查找全部 " + store.questionCount() + " 道真题", 11, Ui.MUTED, false);
+        TextView bankSearchSub = Ui.text(this, "输入题干、关键词或面试单位，查找全部 " + store.questionCount() + " 道真题", 11, Ui.MUTED, false);
         bankSearchSub.setSingleLine(true);
         bankSearchSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         st.addView(bankSearchSub);
@@ -827,7 +827,7 @@ public class MainActivity extends Activity {
         LinearLayout searchRow = new LinearLayout(this);
         searchRow.setOrientation(LinearLayout.HORIZONTAL);
         searchRow.setGravity(Gravity.CENTER_VERTICAL);
-        bankSearchView = Ui.input(this, "搜索题干、来源、地区或年份", 1);
+        bankSearchView = Ui.input(this, "搜索题干、面试单位、地区或年份", 1);
         bankSearchView.setSingleLine(true);
         bankSearchView.setTextSize(14);
         bankSearchView.setText(bankQuery);
@@ -1479,7 +1479,7 @@ public class MainActivity extends Activity {
         if (services.getChildCount() > 0) services.removeViewAt(services.getChildCount() - 1);
         addCard(p, services, 14);
 
-        TextView version = Ui.text(this, "粤面通 v2.2.25 · " + store.questionCount() + " 道真题离线内置", 11, Ui.MUTED, false);
+        TextView version = Ui.text(this, "粤面通 v2.2.27 · " + store.questionCount() + " 道真题离线内置", 11, Ui.MUTED, false);
         version.setGravity(Gravity.CENTER);
         p.addView(version);
 

@@ -279,6 +279,43 @@ public final class DataStore {
         return out;
     }
 
+    /** 按面试单位/考区/招录系统搜索：只匹配题目来源中的单位与来源描述，避免题干里的同名词语误命中。 */
+    public List<Models.Question> searchByUnit(String rawQuery, int limit) {
+        load();
+        String qc = compact(rawQuery);
+        if (qc.isEmpty()) return new ArrayList<>();
+        String[] ts = tokens(rawQuery);
+        final Map<String, Integer> scores = new LinkedHashMap<>();
+        for (Models.Question q : questions) {
+            String source = compact(q.source);
+            if (source.isEmpty()) continue;
+            int score = 0;
+            if (source.contains(qc)) score += 40;
+            boolean allTokens = true;
+            for (String t : ts) {
+                if (t.isEmpty()) continue;
+                if (source.contains(t)) score += 6;
+                else allTokens = false;
+            }
+            if (score == 0) continue;
+            if (!source.contains(qc) && ts.length > 1 && !allTokens) continue;
+            scores.put(q.id, score);
+        }
+        List<Models.Question> out = new ArrayList<>();
+        for (String id : scores.keySet()) out.add(byId.get(id));
+        Collections.sort(out, (a, b) -> {
+            int sa = scores.containsKey(a.id) ? scores.get(a.id) : 0;
+            int sb = scores.containsKey(b.id) ? scores.get(b.id) : 0;
+            if (sa != sb) return Integer.compare(sb, sa);
+            if (a.year != b.year) return Integer.compare(b.year, a.year);
+            String xa = a.source == null ? "" : a.source;
+            String xb = b.source == null ? "" : b.source;
+            return xa.compareTo(xb);
+        });
+        if (limit > 0 && out.size() > limit) return new ArrayList<>(out.subList(0, limit));
+        return out;
+    }
+
     public List<Models.Question> random(int count) {
         load();
         List<Models.Question> copy = new ArrayList<>(questions);
