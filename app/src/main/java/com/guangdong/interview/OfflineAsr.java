@@ -346,7 +346,7 @@ public final class OfflineAsr {
         String[] urls = idx == 0 ? MODEL_URLS_PRIMARY : MODEL_URLS_BACKUP;
         try {
             DownloadManager.Request req = new DownloadManager.Request(Uri.parse(urls[model]));
-            req.setTitle("粤面通离线语音包·" + MODEL_TITLES[model]);
+            req.setTitle("广东面试通离线语音包·" + MODEL_TITLES[model]);
             req.setDescription("约 " + MODEL_SIZE_MB[model] + "MB，仅 Wi-Fi 下载；不会上传任何录音或作答内容");
             req.setMimeType("application/octet-stream");
             req.setAllowedOverMetered(false);   // 只在 Wi-Fi 下下载

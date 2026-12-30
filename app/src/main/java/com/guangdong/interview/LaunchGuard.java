@@ -41,7 +41,7 @@ public final class LaunchGuard {
                         .setMessage(detail.length() > 1400 ? detail.substring(0, 1400) + "…" : detail)
                         .setPositiveButton("复制错误信息", (d, w) -> {
                             ClipboardManager cm = (ClipboardManager) from.getSystemService(Context.CLIPBOARD_SERVICE);
-                            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("粤面通错误信息", detail));
+                            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("广东面试通错误信息", detail));
                             Toast.makeText(from, "已复制错误信息", Toast.LENGTH_SHORT).show();
                         })
                         .setNegativeButton("关闭", null)

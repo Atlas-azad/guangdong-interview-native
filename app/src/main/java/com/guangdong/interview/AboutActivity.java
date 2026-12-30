@@ -33,7 +33,7 @@ public class AboutActivity extends Activity {
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.mipmap.ic_launcher);
         hero.addView(logo, new LinearLayout.LayoutParams(Ui.dp(this, 76), Ui.dp(this, 76)));
-        TextView name = Ui.titleText(this, "粤面通", 22, Ui.TEXT);
+        TextView name = Ui.titleText(this, "广东面试通", 22, Ui.TEXT);
         name.setPadding(0, Ui.dp(this, 12), 0, 0);
         hero.addView(name);
         TextView tag = Ui.text(this, "广东公务员、事业单位面试备考", 12, Ui.MUTED, false);
@@ -93,6 +93,22 @@ public class AboutActivity extends Activity {
             features.addView(t);
         }
         addBottom(p, features, 12);
+
+        LinearLayout contact = Ui.card(this);
+        contact.addView(Ui.text(this, "联系与反馈", 14, Ui.TEXT, true));
+        TextView contactText = Ui.text(this,
+                "邮箱：gdmst@azad.asia、admin@azad.asia\n" +
+                "源码仓库：https://github.com/Atlas-azad/guangdong-interview-native\n" +
+                "完整源码公开在该 GitHub 仓库，可自行审查，也可以让 AI 助手按 README 从源码构建 APK。",
+                12, Ui.MUTED, false);
+        contactText.setPadding(0, Ui.dp(this, 6), 0, 0);
+        contactText.setLineSpacing(Ui.dp(this, 4), 1f);
+        contactText.setTextIsSelectable(true);
+        contactText.setLinkTextColor(Ui.BLUE);
+        android.text.util.Linkify.addLinks(contactText, android.text.util.Linkify.ALL);
+        contactText.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+        contact.addView(contactText);
+        addBottom(p, contact, 12);
 
         TextView privacyBtn = Ui.button(this, "查看完整隐私政策", false);
         privacyBtn.setOnClickListener(v -> startActivity(new Intent(this, PrivacyActivity.class)));

@@ -746,7 +746,7 @@ public final class DataStore {
     // ==================== 本地备份 ====================
     public JSONObject exportBackup() throws Exception {
         JSONObject root = new JSONObject();
-        root.put("app", "粤面通"); root.put("schema", 1); root.put("exported_at", System.currentTimeMillis());
+        root.put("app", "广东面试通"); root.put("schema", 1); root.put("exported_at", System.currentTimeMillis());
         JSONArray records = new JSONArray();
         Cursor c = db.getReadableDatabase().rawQuery("SELECT question_id,title,category,source,mode,transcript,session_id,thinking_sec,answer_sec,total_score,content_score,speech_score,eval_json,created_at FROM records ORDER BY id ASC", null);
         while (c.moveToNext()) {

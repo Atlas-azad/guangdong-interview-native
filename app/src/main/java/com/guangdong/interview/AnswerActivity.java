@@ -273,7 +273,7 @@ public class AnswerActivity extends Activity {
             TextView copy = Ui.button(this, "复制错误信息", false);
             copy.setOnClickListener(v -> {
                 ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("粤面通错误信息", detail));
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("广东面试通错误信息", detail));
                 Toast.makeText(this, "已复制错误信息", Toast.LENGTH_SHORT).show();
             });
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);

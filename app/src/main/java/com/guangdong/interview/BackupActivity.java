@@ -100,7 +100,7 @@ public class BackupActivity extends Activity {
             i.addCategory(Intent.CATEGORY_OPENABLE);
             i.setType("application/json");
             String stamp = new SimpleDateFormat("yyyyMMdd_HHmm", Locale.CHINA).format(new Date());
-            i.putExtra(Intent.EXTRA_TITLE, "粤面通备份_" + stamp + ".json");
+            i.putExtra(Intent.EXTRA_TITLE, "广东面试通备份_" + stamp + ".json");
             startActivityForResult(i, REQ_EXPORT);
         });
         addBottom(p, export, 10);
@@ -186,8 +186,10 @@ public class BackupActivity extends Activity {
             }
             text = new String(bos.toByteArray(), StandardCharsets.UTF_8);
             JSONObject root = new JSONObject(text);
-            if (!"粤面通".equals(root.optString("app")) || root.optInt("schema", 0) != 1) {
-                Toast.makeText(this, "这不是有效的粤面通备份文件", Toast.LENGTH_LONG).show();
+            String appTag = root.optString("app");
+            boolean validApp = "广东面试通".equals(appTag) || "粤面通".equals(appTag);
+            if (!validApp || root.optInt("schema", 0) != 1) {
+                Toast.makeText(this, "这不是有效的广东面试通备份文件", Toast.LENGTH_LONG).show();
                 return;
             }
             final int records = root.optJSONArray("records") == null ? 0 : root.optJSONArray("records").length();

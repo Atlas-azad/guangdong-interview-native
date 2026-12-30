@@ -805,7 +805,7 @@ public class FavoritesActivity extends Activity {
             Toast.makeText(this, "还没有可导出的摘抄", Toast.LENGTH_SHORT).show();
             return;
         }
-        exportTextDocument("粤面通_我的摘抄_" + stamp(), buildExcerptDocument(all));
+        exportTextDocument("广东面试通_我的摘抄_" + stamp(), buildExcerptDocument(all));
     }
 
     private void exportTemplate(Models.Template t) {
@@ -820,7 +820,7 @@ public class FavoritesActivity extends Activity {
             return;
         }
         StringBuilder sb = new StringBuilder();
-        sb.append("粤面通 · 我的答题模板\n");
+        sb.append("广东面试通 · 我的答题模板\n");
         sb.append("导出时间：").append(Ui.formatDateTime(System.currentTimeMillis())).append("\n");
         sb.append("共 ").append(all.size()).append(" 篇\n\n");
         for (Models.Template t : all) {
@@ -829,12 +829,12 @@ public class FavoritesActivity extends Activity {
             sb.append("============================\n");
             sb.append(t.content == null ? "" : t.content.trim()).append("\n\n");
         }
-        exportTextDocument("粤面通_我的答题模板_" + stamp(), sb.toString());
+        exportTextDocument("广东面试通_我的答题模板_" + stamp(), sb.toString());
     }
 
     private String buildExcerptDocument(List<Models.Excerpt> list) {
         StringBuilder sb = new StringBuilder();
-        sb.append("粤面通 · 我的摘抄\n");
+        sb.append("广东面试通 · 我的摘抄\n");
         sb.append("导出时间：").append(Ui.formatDateTime(System.currentTimeMillis())).append("\n");
         sb.append("共 ").append(list.size()).append(" 条\n");
         sb.append("============================\n\n");
@@ -854,7 +854,7 @@ public class FavoritesActivity extends Activity {
 
     private String buildTemplateDocument(Models.Template t) {
         StringBuilder sb = new StringBuilder();
-        sb.append("粤面通 · 我的答题模板\n\n");
+        sb.append("广东面试通 · 我的答题模板\n\n");
         sb.append(t.title == null || t.title.trim().isEmpty() ? "未命名模板" : t.title.trim()).append("\n\n");
         sb.append(t.content == null ? "" : t.content.trim()).append("\n");
         return sb.toString();

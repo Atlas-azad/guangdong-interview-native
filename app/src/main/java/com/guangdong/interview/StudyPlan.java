@@ -191,7 +191,7 @@ public final class StudyPlan {
         PendingIntent pi = PendingIntent.getActivity(c, REQ_CODE + 1, open, flags);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CHANNEL) : new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_clock)
-                .setContentTitle("粤面通 · 每日练习提醒")
+                .setContentTitle("广东面试通 · 每日练习提醒")
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setAutoCancel(true)

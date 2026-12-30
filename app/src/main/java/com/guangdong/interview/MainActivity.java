@@ -172,7 +172,7 @@ public class MainActivity extends Activity {
                 .setMessage(shown)
                 .setPositiveButton("复制错误信息", (d, w) -> {
                     ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("粤面通错误信息", copyText));
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("广东面试通错误信息", copyText));
                     Toast.makeText(this, "已复制错误信息", Toast.LENGTH_SHORT).show();
                     CrashLog.clear(this);
                     CrashLog.clearStage(this);
@@ -224,7 +224,7 @@ public class MainActivity extends Activity {
     private void showPrivacyGate() {
         if (privacyGateShowing || prefs.isPrivacyAccepted() || isFinishing()) return;
         privacyGateShowing = true;
-        TextView msg = Ui.text(this, "本应用不注册云端账号，题库、解析和练习记录都只保存在本机。\n\n麦克风仅在你点击录音作答时使用，通知权限仅在你开启每日学习提醒时申请。离线语音转写需你主动下载本机模型（标准版约 78MB，或高精度版约 229MB），下载时只访问模型下载源，转写全程不联网、不上传；AI 评分默认关闭，只有你在设置中填写 API Key 并手动开启 AI 评分，或主动点击云端 AI 转写时，才会把作答文字或录音发送给你配置的服务商。备份文件也只保存在你主动选择的位置。\n\n完整说明请查看《隐私政策》。", 15, Ui.TEXT, false);
+        TextView msg = Ui.text(this, "本应用不注册云端账号，题库、解析和练习记录都只保存在本机。\n\n麦克风仅在你点击录音作答时使用，通知权限仅在你开启每日学习提醒时申请。离线语音转写需你主动下载本机模型（标准版约 78MB，或高精度版约 229MB），下载时只访问模型下载源，转写全程不联网、不上传；AI 评分默认关闭，只有你在设置中填写 API Key 并手动开启 AI 评分，或主动点击云端 AI 转写时，才会把作答文字或录音发送给你配置的服务商；如另行填写语音表现分析模型，提交录音作答时会把该次录音发给该模型服务商。备份文件也只保存在你主动选择的位置。\n\n完整说明请查看《隐私政策》。", 15, Ui.TEXT, false);
         msg.setPadding(Ui.dp(this, 22), Ui.dp(this, 8), Ui.dp(this, 22), 0);
         new AlertDialog.Builder(this)
                 .setTitle("隐私与本地数据说明")
@@ -1461,7 +1461,7 @@ public class MainActivity extends Activity {
         if (services.getChildCount() > 0) services.removeViewAt(services.getChildCount() - 1);
         addCard(p, services, 14);
 
-        TextView version = Ui.text(this, "粤面通 v" + Ui.appVersionName(this) + " · " + store.questionCount() + " 道真题离线内置", 11, Ui.MUTED, false);
+        TextView version = Ui.text(this, "广东面试通 v" + Ui.appVersionName(this) + " · " + store.questionCount() + " 道真题离线内置", 11, Ui.MUTED, false);
         version.setGravity(Gravity.CENTER);
         p.addView(version);
 
