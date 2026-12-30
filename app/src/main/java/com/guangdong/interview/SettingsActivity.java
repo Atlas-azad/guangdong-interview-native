@@ -17,7 +17,7 @@ import android.widget.Toast;
 
 public class SettingsActivity extends Activity {
     private SecurePrefs prefs;
-    private EditText baseView, keyView, modelView, asrView;
+    private EditText baseView, keyView, modelView, asrView, voiceView;
     private Switch aiSwitch;
     private final AsrModelUi[] asrUi = new AsrModelUi[OfflineAsr.MODEL_COUNT];
     private Handler asrPoll;
@@ -135,7 +135,7 @@ public class SettingsActivity extends Activity {
         aiHead.addView(Ui.tag(this, prefs.hasAiKey() ? "已配置 Key" : "未配置", prefs.hasAiKey() ? Ui.GREEN_LIGHT : Ui.SECONDARY, prefs.hasAiKey() ? Ui.GREEN : Ui.MUTED));
         aiCard.addView(aiHead);
 
-        TextView aiIntro = Ui.text(this, "软件没有填入 API Key 时，默认使用本地规则评分（完全离线）。如需更好的评分体验，可以填写 AI 供应商的 API Key，调用 AI 对回答录音转写和作答内容进行评分。", 12.5f, Ui.MUTED, false);
+        TextView aiIntro = Ui.text(this, "软件没有填入 API Key 时，默认使用本地规则评分（完全离线）。填入 API Key 后，AI 会根据作答文字评内容和表达；如果再填写下方的「AI 语音表现分析」模型，还会真正听本次作答录音，分析语气、流利度、语速和停顿。", 12.5f, Ui.MUTED, false);
         aiIntro.setLineSpacing(Ui.dp(this, 4), 1f);
         aiIntro.setPadding(0, Ui.dp(this, 10), 0, 0);
         aiCard.addView(aiIntro);
@@ -194,11 +194,23 @@ public class SettingsActivity extends Activity {
         aiCard.addView(sectionLabel("语音转写模型（可不填）"));
         aiCard.addView(sectionText("已下载离线语音包时，只填评分模型就够用，录音转写会自动走离线模型。只有想用「云端 AI 转写」时才需要填（服务商需支持 /audio/transcriptions，例如 FunAudioLLM/SenseVoiceSmall）。"));
 
+        aiCard.addView(sectionLabel("AI 语音表现分析（可选）"));
+        aiCard.addView(sectionText("填写后，提交评分时会把本次作答录音发给模型，让它真正听录音来评语气、流利度、语速和停顿；留空则不启用。推荐使用硅基流动的 Qwen/Qwen3-Omni-30B-A3B-Instruct（也可用 Qwen/Qwen3-Omni-30B-A3B-Thinking），沿用上方同一个 API 地址和 Key。其他服务商需要支持 audio_url 音频输入，例如阿里云百炼的 Qwen-Omni 系列。"));
+        aiCard.addView(sectionText("说明：用输入法语音输入或手动打字时没有录音，不会发送音频，报告会提示本次未分析语音；语音分析和文字评分共用一套地址与 Key，不能分别填两个服务商。分析失败会自动退回文字评分，不影响正常出分。"));
+
         baseView = field(aiCard, "API 地址（仅支持 HTTPS）", prefs.getBaseUrl(), false);
         boolean hasKey = prefs.hasAiKey();
         keyView = field(aiCard, hasKey ? "API Key（已保存，留空则保持不变）" : "API Key（仅保存在本机）", "", true);
         modelView = field(aiCard, "评分模型", prefs.getModel(), false);
         asrView = field(aiCard, "语音转写模型（可不填，离线语音时留空即可）", prefs.getAsrModel(), false);
+        voiceView = field(aiCard, "语音表现分析模型（可选，留空不启用）", prefs.getVoiceModel(), false);
+        voiceView.setHint("例如 Qwen/Qwen3-Omni-30B-A3B-Instruct");
+        TextView fillVoice = Ui.smallButton(this, "一键填入推荐模型 Qwen3-Omni", false);
+        fillVoice.setOnClickListener(v -> {
+            voiceView.setText("Qwen/Qwen3-Omni-30B-A3B-Instruct");
+            Toast.makeText(this, "已填入推荐语音分析模型", Toast.LENGTH_SHORT).show();
+        });
+        aiCard.addView(fillVoice, Ui.lpMargins(-1, -2, 0, Ui.dp(this, 8), 0, 0));
         keyView.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
         keyView.setSaveEnabled(false);
 
@@ -209,7 +221,7 @@ public class SettingsActivity extends Activity {
         LinearLayout aiText = new LinearLayout(this);
         aiText.setOrientation(LinearLayout.VERTICAL);
         aiText.addView(Ui.text(this, "提交评分时使用 AI（联网）", 13.5f, Ui.TEXT, true));
-        TextView aiSub = Ui.text(this, "默认关闭；开启后提交答案会把题目与作答文字发给你配置的 AI 服务商", 11, Ui.MUTED, false);
+        TextView aiSub = Ui.text(this, "默认关闭；开启后提交答案会把题目、作答文字，以及（如填写了语音分析模型）作答录音发给你配置的 AI 服务商", 11, Ui.MUTED, false);
         aiSub.setLineSpacing(Ui.dp(this, 3), 1f);
         aiSub.setPadding(0, Ui.dp(this, 3), Ui.dp(this, 8), 0);
         aiText.addView(aiSub);
@@ -219,7 +231,7 @@ public class SettingsActivity extends Activity {
         aiRow.addView(aiSwitch);
         aiCard.addView(aiRow);
 
-        TextView hint = Ui.text(this, "评分模型应返回 JSON；若服务商接口不兼容或网络不可用，应用会自动回退到本地规则评分并在报告中提示。", 11.5f, Ui.MUTED, false);
+        TextView hint = Ui.text(this, "评分模型应返回 JSON；语音分析模型需能接收音频输入。若接口不兼容、模型不支持音频或网络不可用，应用会自动退回文字评分并在报告中提示，不影响正常出分。", 11.5f, Ui.MUTED, false);
         hint.setLineSpacing(Ui.dp(this, 4), 1f);
         hint.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 14));
         aiCard.addView(hint);
@@ -233,7 +245,7 @@ public class SettingsActivity extends Activity {
             clear.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("清除 API Key")
                     .setMessage("清除后将不再联网，AI 评分和云端语音转写不可用，本地刷题、离线语音和规则评分不受影响。")
                     .setPositiveButton("确认清除", (d, w) -> {
-                        if (!prefs.saveAi(baseView.getText().toString(), "", modelView.getText().toString(), asrView.getText().toString())) {
+                        if (!prefs.saveAi(baseView.getText().toString(), "", modelView.getText().toString(), asrView.getText().toString(), voiceView.getText().toString())) {
                             Toast.makeText(this, "清除失败，请重试", Toast.LENGTH_LONG).show();
                             return;
                         }
@@ -436,7 +448,8 @@ public class SettingsActivity extends Activity {
             Toast.makeText(this, "评分模型不能为空", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (!prefs.saveAi(base, newKey, model, asr)) {
+        String voice = voiceView.getText().toString().trim();
+        if (!prefs.saveAi(base, newKey, model, asr, voice)) {
             Toast.makeText(this, "保存失败：系统加密组件不可用，API Key 未保存", Toast.LENGTH_LONG).show();
             return;
         }
@@ -444,8 +457,10 @@ public class SettingsActivity extends Activity {
         boolean offlineReady = OfflineAsr.getReadyModel(this) >= 0;
         String msg;
         if (aiSwitch.isChecked()) {
-            if (asr.isEmpty()) {
-                msg = offlineReady ? "已保存：AI 评分已开启，语音转写使用离线语音包" : "已保存：AI 评分已开启；未填转写模型，录音转写请先下载离线语音包或手动输入";
+            if (!voice.isEmpty()) {
+                msg = "已保存：AI 评分和 AI 语音表现分析已开启（有录音时会分析语气、流利度）";
+            } else if (asr.isEmpty()) {
+                msg = offlineReady ? "已保存：AI 评分已开启，语音转写使用离线语音包；未填写语音表现分析模型" : "已保存：AI 评分已开启；未填转写模型，录音转写请先下载离线语音包或手动输入";
             } else {
                 msg = "已保存，AI 评分已开启";
             }
