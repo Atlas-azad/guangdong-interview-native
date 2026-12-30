@@ -205,7 +205,7 @@ public class AnswerActivity extends Activity {
         altp.topMargin = Ui.dp(this, 8);
         recCard.addView(transcribeAltBtn, altp);
 
-        TextView privacyTip = Ui.text(this, "录音仅保存在手机应用目录。离线转写使用下载到本机的模型，不联网、不上传；只有你点击云端 AI 转写，或在设置中开启 AI 评分后提交时，才会把录音或作答文字发送给你配置的服务商。无需 Key 也可手动输入作答文字。", 11.5f, Ui.MUTED, false);
+        TextView privacyTip = Ui.text(this, "录音仅保存在手机应用目录。离线转写使用下载到本机的模型，不联网、不上传；只有你点击云端 AI 转写，或在设置中开启 AI 评分/语音表现分析后提交时，才会把作答文字或录音发送给你配置的服务商。无需 Key 也可手动输入作答文字。", 11.5f, Ui.MUTED, false);
         privacyTip.setPadding(Ui.dp(this, 2), Ui.dp(this, 10), Ui.dp(this, 2), 0);
         privacyTip.setLineSpacing(Ui.dp(this, 4), 1f);
         recCard.addView(privacyTip);
@@ -224,7 +224,7 @@ public class AnswerActivity extends Activity {
         LinearLayout.LayoutParams edlp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 190));
         edlp.topMargin = Ui.dp(this, 10);
         textCard.addView(transcriptView, edlp);
-        TextView inputVoiceTip = Ui.text(this, "小提示：也可以直接用手机输入法自带的语音输入，在这里把作答转成文字。AI 评分只根据这里的文字和作答时长打分，不分析录音里的语气；用输入法语音输入得到的文字，和录音转写后的评分方式相同。", 11.5f, Ui.MUTED, false);
+        TextView inputVoiceTip = Ui.text(this, "小提示：也可以直接用手机输入法自带的语音输入，在这里把作答转成文字。只有通过本页“开始作答并录音”并提交时，AI 语音表现分析才能听到你的语气和停顿；用输入法语音输入或手动打字没有录音，报告会提示本次未分析语音。", 11.5f, Ui.MUTED, false);
         inputVoiceTip.setPadding(Ui.dp(this, 2), Ui.dp(this, 8), Ui.dp(this, 2), 0);
         inputVoiceTip.setLineSpacing(Ui.dp(this, 3), 1f);
         textCard.addView(inputVoiceTip);
@@ -615,16 +615,29 @@ public class AnswerActivity extends Activity {
         }
         boolean examMode = "exam".equals(mode) && !queueJson.isEmpty();
         final boolean useAi = aiScoringEnabled();
-        startSubmit(transcript, think, ans, useAi, examMode);
+        boolean hasAudio = answerStopped && audioFile != null && audioFile.exists() && audioFile.length() > 44;
+        boolean voiceConfigured = useAi && prefs != null && prefs.hasVoiceModel();
+        final boolean useVoice = voiceConfigured && hasAudio;
+        final boolean missingVoiceAudio = voiceConfigured && !hasAudio;
+        startSubmit(transcript, think, ans, useAi, examMode, useVoice, missingVoiceAudio);
     }
 
-    private void startSubmit(final String transcript, final int think, final int ans, final boolean useAi, final boolean examMode) {
+    private static void appendNotice(Models.Evaluation e, String line) {
+        if (e == null || line == null || line.isEmpty()) return;
+        if (e.notice == null || e.notice.isEmpty()) e.notice = line;
+        else e.notice = e.notice + "\n" + line;
+    }
+
+    private void startSubmit(final String transcript, final int think, final int ans, final boolean useAi, final boolean examMode,
+                             final boolean useVoice, final boolean missingVoiceAudio) {
         if (submitting) return;
         submitting = true;
         submitBtn.setText(examMode ? "正在保存本题…" : "正在评分，请稍候…");
         refreshButtons();
         statusText.setText(examMode ? "正在保存本题作答，保存后进入下一题…"
+                : useAi && useVoice ? "正在请求 AI 评分与语音表现分析（会分析录音里的语气、停顿）；网络不可用会自动回退…"
                 : useAi ? "正在请求 AI 考官评分；如网络不可用会自动回退本地规则评分…"
+                : useVoice || missingVoiceAudio ? "正在请求 AI 语音表现分析；网络不可用会自动回退…"
                 : "正在使用本地规则评分（离线）…");
         final int finalThink = think, finalAns = ans;
         io.execute(() -> {
@@ -636,6 +649,16 @@ public class AnswerActivity extends Activity {
                     eval.notice = "AI 评分暂时不可用（" + brief(e.getMessage()) + "），已自动使用本地规则评分。";
                     eval.source = "local";
                 }
+            }
+            if (useVoice) {
+                try {
+                    eval = Evaluator.aiVoice(prefs.getBaseUrl(), prefs.getApiKey(), prefs.getVoiceModel(), q, audioFile,
+                            transcript, finalThink, finalAns, eval);
+                } catch (Exception e) {
+                    appendNotice(eval, "AI 语音表现分析暂时不可用（" + brief(e.getMessage()) + "），本次语音表达仍按文字线索评分。");
+                }
+            } else if (missingVoiceAudio) {
+                appendNotice(eval, "本次没有作答录音，未进行 AI 语音表现分析，语音表达仅按文字线索评分。");
             }
             Models.Attempt a = new Models.Attempt();
             a.questionId = q.id; a.title = q.title; a.category = q.category; a.source = q.source;
