@@ -58,6 +58,7 @@ public class ReportActivity extends Activity {
         badges.setGaps(6, 5);
         badges.setGravity(Gravity.CENTER_HORIZONTAL);
         badges.addFlow(Ui.tag(this, "ai".equals(e.source) ? "AI 考官评分" : "本地规则评分（离线）", "ai".equals(e.source) ? Ui.BLUE_SOFT : Ui.SECONDARY, "ai".equals(e.source) ? Ui.BLUE : Ui.TEXT_SOFT), 0, 0);
+        if (e.voiceAnalyzed) badges.addFlow(Ui.tag(this, "AI 语音分析（已听录音）", Ui.GREEN_LIGHT, Ui.GREEN), 0, 0);
         String modeLabel = "exam".equals(attempt.mode) ? "全真模拟" : "mock".equals(attempt.mode) ? "整套模拟" : "continue".equals(attempt.mode) ? "继续练习" : "单题练习";
         badges.addFlow(Ui.tag(this, modeLabel, Ui.SECONDARY, Ui.MUTED), 0, 0);
         hero.addView(badges, new LinearLayout.LayoutParams(-1, -2));
@@ -136,10 +137,33 @@ public class ReportActivity extends Activity {
         comment.addView(timeTip, Ui.lpMargins(-1, -2, 0, Ui.dp(this, 11), 0, 0));
         addBottom(p, comment, 12);
 
+        // AI 语音表现分析（只有真实听过录音才显示）
+        if (e.voiceAnalyzed && e.voiceAnalysis != null && !e.voiceAnalysis.trim().isEmpty()) {
+            LinearLayout voice = Ui.card(this);
+            LinearLayout vHead = new LinearLayout(this);
+            vHead.setOrientation(LinearLayout.HORIZONTAL);
+            vHead.setGravity(Gravity.CENTER_VERTICAL);
+            vHead.addView(Ui.iconTile(this, R.drawable.ic_mic, Ui.GREEN_LIGHT, Ui.GREEN, 36, 11));
+            TextView vTitle = Ui.titleText(this, "AI 语音表现分析", 16, Ui.TEXT);
+            vTitle.setPadding(Ui.dp(this, 10), 0, 0, 0);
+            vHead.addView(vTitle, new LinearLayout.LayoutParams(0, -2, 1));
+            vHead.addView(Ui.tag(this, "已听录音", Ui.GREEN_LIGHT, Ui.GREEN));
+            voice.addView(vHead);
+            TextView vt = Ui.text(this, e.voiceAnalysis.trim(), 14.5f, Ui.TEXT_SOFT, false);
+            vt.setLineSpacing(Ui.dp(this, 6), 1f);
+            vt.setPadding(0, Ui.dp(this, 11), 0, 0);
+            voice.addView(vt);
+            TextView vNote = Ui.text(this, "依据本次作答录音分析语气、语速、停顿、流利度与自然度，不评价外貌仪态；结果仅供参考。", 11, Ui.MUTED, false);
+            vNote.setLineSpacing(Ui.dp(this, 3), 1f);
+            vNote.setPadding(0, Ui.dp(this, 9), 0, 0);
+            voice.addView(vNote);
+            addBottom(p, voice, 12);
+        }
+
         // 维度明细
         LinearLayout dims = Ui.card(this);
         dims.addView(Ui.titleText(this, "维度明细", 16, Ui.TEXT));
-        TextView dimSub = Ui.text(this, "不评仪态、眼神、表情；语音表达仅基于作答文字线索", 11, Ui.MUTED, false);
+        TextView dimSub = Ui.text(this, e.voiceAnalyzed ? "不评仪态、眼神、表情；语音表达由 AI 结合本次作答录音分析" : "不评仪态、眼神、表情；语音表达仅基于作答文字线索", 11, Ui.MUTED, false);
         dimSub.setPadding(0, Ui.dp(this, 4), 0, 0);
         dims.addView(dimSub);
         addDimGroup(dims, "内容与逻辑", "content", attempt.contentScore, 60, e);
