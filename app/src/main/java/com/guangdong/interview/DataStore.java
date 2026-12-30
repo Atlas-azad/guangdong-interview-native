@@ -573,6 +573,63 @@ public final class DataStore {
         return s == null ? "" : s;
     }
 
+    // ==================== 我的模板 ====================
+    public long addTemplate(String title, String content) {
+        String clean = content == null ? "" : content.trim();
+        if (clean.isEmpty()) return -1;
+        long now = System.currentTimeMillis();
+        ContentValues v = new ContentValues();
+        v.put("title", title == null || title.trim().isEmpty() ? "未命名模板" : title.trim());
+        v.put("content", clean);
+        v.put("created_at", now);
+        v.put("updated_at", now);
+        return db.getWritableDatabase().insert("templates", null, v);
+    }
+
+    public void updateTemplate(long id, String title, String content) {
+        ContentValues v = new ContentValues();
+        v.put("title", title == null || title.trim().isEmpty() ? "未命名模板" : title.trim());
+        v.put("content", content == null ? "" : content.trim());
+        v.put("updated_at", System.currentTimeMillis());
+        db.getWritableDatabase().update("templates", v, "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public void deleteTemplate(long id) {
+        db.getWritableDatabase().delete("templates", "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public int templateCount() {
+        Cursor c = db.getReadableDatabase().rawQuery("SELECT COUNT(*) FROM templates", null);
+        int n = c.moveToFirst() ? c.getInt(0) : 0;
+        c.close();
+        return n;
+    }
+
+    public Models.Template template(long id) {
+        Cursor c = db.getReadableDatabase().query("templates", null, "id=?", new String[]{String.valueOf(id)}, null, null, null, "1");
+        Models.Template t = c.moveToFirst() ? readTemplate(c) : null;
+        c.close();
+        return t;
+    }
+
+    public List<Models.Template> templates() {
+        List<Models.Template> out = new ArrayList<>();
+        Cursor c = db.getReadableDatabase().query("templates", null, null, null, null, null, "updated_at DESC, id DESC");
+        while (c.moveToNext()) out.add(readTemplate(c));
+        c.close();
+        return out;
+    }
+
+    private Models.Template readTemplate(Cursor c) {
+        Models.Template t = new Models.Template();
+        t.id = c.getLong(c.getColumnIndexOrThrow("id"));
+        t.title = optString(c, "title");
+        t.content = optString(c, "content");
+        t.createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"));
+        t.updatedAt = c.getLong(c.getColumnIndexOrThrow("updated_at"));
+        return t;
+    }
+
     // ==================== 错题本 ====================
     public boolean isWrong(String qid) {
         if (qid == null) return false;
@@ -731,6 +788,15 @@ public final class DataStore {
             excerpts.put(o);
         }
         c.close(); root.put("excerpts", excerpts);
+        JSONArray templates = new JSONArray();
+        c = db.getReadableDatabase().rawQuery("SELECT title,content,created_at,updated_at FROM templates ORDER BY created_at ASC", null);
+        while (c.moveToNext()) {
+            JSONObject o = new JSONObject();
+            o.put("title", c.getString(0)); o.put("content", c.getString(1));
+            o.put("created_at", c.getLong(2)); o.put("updated_at", c.getLong(3));
+            templates.put(o);
+        }
+        c.close(); root.put("templates", templates);
         return root;
     }
 
@@ -743,6 +809,7 @@ public final class DataStore {
             w.delete("favorites", null, null);
             w.delete("wrong_questions", null, null);
             w.delete("excerpts", null, null);
+            w.delete("templates", null, null);
             JSONArray records = root.optJSONArray("records");
             if (records != null) for (int i = 0; i < records.length(); i++) {
                 JSONObject o = records.getJSONObject(i);
@@ -787,6 +854,17 @@ public final class DataStore {
                 v.put("created_at", created); v.put("updated_at", o.optLong("updated_at", created));
                 w.insert("excerpts", null, v);
             }
+            JSONArray templates = root.optJSONArray("templates");
+            if (templates != null) for (int i = 0; i < templates.length(); i++) {
+                JSONObject o = templates.getJSONObject(i);
+                String content = o.optString("content", "").trim();
+                if (content.isEmpty()) continue;
+                ContentValues v = new ContentValues();
+                v.put("title", o.optString("title", "未命名模板")); v.put("content", content);
+                long created = o.optLong("created_at", System.currentTimeMillis());
+                v.put("created_at", created); v.put("updated_at", o.optLong("updated_at", created));
+                w.insert("templates", null, v);
+            }
             w.setTransactionSuccessful();
         } finally { w.endTransaction(); }
     }
@@ -795,12 +873,13 @@ public final class DataStore {
     public void closeDb() { db.close(); }
 
     private static class DBHelper extends SQLiteOpenHelper {
-        DBHelper(Context c) { super(c, "local_interview.db", null, 5); }
+        DBHelper(Context c) { super(c, "local_interview.db", null, 6); }
         @Override public void onCreate(SQLiteDatabase db) {
             createRecords(db);
             createFavorites(db);
             createWrong(db);
             createExcerpts(db);
+            createTemplates(db);
         }
         private void createRecords(SQLiteDatabase db) {
             db.execSQL("CREATE TABLE records (" +
@@ -821,6 +900,10 @@ public final class DataStore {
             db.execSQL("CREATE TABLE IF NOT EXISTS excerpts (id INTEGER PRIMARY KEY AUTOINCREMENT, question_id TEXT DEFAULT '', question_title TEXT DEFAULT '', source TEXT DEFAULT '', section TEXT DEFAULT '', text TEXT NOT NULL, note TEXT DEFAULT '', group_name TEXT DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_excerpts_created ON excerpts(created_at DESC)");
         }
+        private void createTemplates(SQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS templates (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, content TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_templates_updated ON templates(updated_at DESC)");
+        }
         @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
             if (oldVersion < 2) {
                 try { db.execSQL("ALTER TABLE records ADD COLUMN mode TEXT NOT NULL DEFAULT 'single'"); } catch (Exception ignored) {}
@@ -834,6 +917,7 @@ public final class DataStore {
                 createWrong(db);
             }
             if (oldVersion < 5) createExcerpts(db);
+            if (oldVersion < 6) createTemplates(db);
         }
     }
 }

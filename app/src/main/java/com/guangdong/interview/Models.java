@@ -129,6 +129,12 @@ public final class Models {
         public long createdAt = 0, updatedAt = 0;
     }
 
+    public static class Template {
+        public long id = 0;
+        public String title = "", content = "";
+        public long createdAt = 0, updatedAt = 0;
+    }
+
     public static class WrongEntry {
         public Question question;
         public int wrongCount = 1, streak = 0;
