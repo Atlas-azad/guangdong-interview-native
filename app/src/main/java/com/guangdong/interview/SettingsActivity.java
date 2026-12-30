@@ -118,37 +118,87 @@ public class SettingsActivity extends Activity {
         }
         p.addView(asrCard, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 12)));
 
-        LinearLayout info = Ui.card(this);
-        info.setOrientation(LinearLayout.HORIZONTAL);
-        info.setPadding(Ui.dp(this, 14), Ui.dp(this, 13), Ui.dp(this, 14), Ui.dp(this, 14));
-        info.addView(Ui.iconTile(this, R.drawable.ic_sparkles, Ui.BLUE_SOFT, Ui.BLUE, 36, 11));
-        LinearLayout infoText = new LinearLayout(this);
-        infoText.setOrientation(LinearLayout.VERTICAL);
-        infoText.setPadding(Ui.dp(this, 11), 0, 0, 0);
-        infoText.addView(Ui.text(this, "可选联网功能（默认关闭）", 14, Ui.TEXT, true));
-        TextView it = Ui.text(this, "AI 评分默认关闭；离线语音转写下载模型后全程不联网。云端 AI 转写只有在您填写 API Key 并点击云端转写按钮时才会联网。只有您在下方手动开启“提交评分时使用 AI”，提交答案时才会请求 AI 评分；关闭时提交只使用本地规则评分，不发送作答内容。\n\n· 请求由手机直接发给你配置的服务商，不经过开发者服务器\n· API Key 使用 Android Keystore AES-GCM 加密保存在本机\n· 不填写 Key 时：刷题、搜索、解析、本地规则评分和练习记录全部离线可用", 12.5f, Ui.MUTED, false);
-        it.setLineSpacing(Ui.dp(this, 4), 1f);
-        it.setPadding(0, Ui.dp(this, 6), 0, 0);
-        infoText.addView(it);
-        info.addView(infoText, new LinearLayout.LayoutParams(0, -2, 1));
-        p.addView(info, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 12)));
+        // 三个设置板块合并为一张“AI评分（联网）”长卡片
+        LinearLayout aiCard = Ui.card(this);
+        LinearLayout aiHead = new LinearLayout(this);
+        aiHead.setOrientation(LinearLayout.HORIZONTAL);
+        aiHead.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        aiHead.addView(Ui.iconTile(this, R.drawable.ic_sparkles, Ui.BLUE_SOFT, Ui.BLUE, 36, 11));
+        LinearLayout aiHeadText = new LinearLayout(this);
+        aiHeadText.setOrientation(LinearLayout.VERTICAL);
+        aiHeadText.setPadding(Ui.dp(this, 11), 0, 0, 0);
+        aiHeadText.addView(Ui.titleText(this, "AI评分（联网）", 16, Ui.TEXT));
+        TextView aiHeadSub = Ui.text(this, "不填 API Key 也能正常使用本地规则评分", 11.5f, Ui.MUTED, false);
+        aiHeadSub.setPadding(0, Ui.dp(this, 2), 0, 0);
+        aiHeadText.addView(aiHeadSub);
+        aiHead.addView(aiHeadText, new LinearLayout.LayoutParams(0, -2, 1));
+        aiHead.addView(Ui.tag(this, prefs.hasAiKey() ? "已配置 Key" : "未配置", prefs.hasAiKey() ? Ui.GREEN_LIGHT : Ui.SECONDARY, prefs.hasAiKey() ? Ui.GREEN : Ui.MUTED));
+        aiCard.addView(aiHead);
 
-        LinearLayout promoCard = buildAiPromoCard();
-        focusAiAnchor = promoCard;
-        p.addView(promoCard, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 12)));
+        TextView aiIntro = Ui.text(this, "软件没有填入 API Key 时，默认使用本地规则评分（完全离线）。如需更好的评分体验，可以填写 AI 供应商的 API Key，调用 AI 对回答录音转写和作答内容进行评分。", 12.5f, Ui.MUTED, false);
+        aiIntro.setLineSpacing(Ui.dp(this, 4), 1f);
+        aiIntro.setPadding(0, Ui.dp(this, 10), 0, 0);
+        aiCard.addView(aiIntro);
 
-        LinearLayout form = Ui.card(this);
-        LinearLayout formHead = new LinearLayout(this);
-        formHead.setOrientation(LinearLayout.HORIZONTAL);
-        formHead.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        formHead.addView(Ui.titleText(this, "OpenAI 兼容接口配置", 16, Ui.TEXT), new LinearLayout.LayoutParams(0, -2, 1));
-        formHead.addView(Ui.tag(this, prefs.hasAiKey() ? "已配置 Key" : "未配置", prefs.hasAiKey() ? Ui.GREEN_LIGHT : Ui.SECONDARY, prefs.hasAiKey() ? Ui.GREEN : Ui.MUTED));
-        form.addView(formHead);
-        baseView = field(form, "API 地址（仅支持 HTTPS）", prefs.getBaseUrl(), false);
+        TextView safeLine = Ui.text(this, "· API Key 只加密保存在本机；请求由手机直接发给你配置的服务商，不经过开发者服务器", 11.5f, Ui.MUTED, false);
+        safeLine.setLineSpacing(Ui.dp(this, 3), 1f);
+        safeLine.setPadding(0, Ui.dp(this, 7), 0, 0);
+        aiCard.addView(safeLine);
+
+        View promoDivider = Ui.divider(this);
+        LinearLayout.LayoutParams pdlp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 1));
+        pdlp.topMargin = Ui.dp(this, 14);
+        pdlp.bottomMargin = Ui.dp(this, 12);
+        aiCard.addView(promoDivider, pdlp);
+
+        LinearLayout promoTitleRow = new LinearLayout(this);
+        promoTitleRow.setOrientation(LinearLayout.HORIZONTAL);
+        promoTitleRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        promoTitleRow.addView(Ui.text(this, "推荐：硅基流动（作者同款）", 14, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1));
+        promoTitleRow.addView(Ui.tag(this, "推荐", Ui.ORANGE_LIGHT, Ui.ORANGE));
+        aiCard.addView(promoTitleRow);
+
+        TextView promoSub = Ui.text(this, "OpenAI 兼容接口 · 新用户可领 16 元无门槛代金券", 11.5f, Ui.MUTED, false);
+        promoSub.setPadding(0, Ui.dp(this, 4), 0, 0);
+        aiCard.addView(promoSub);
+
+        TextView promoDesc = Ui.text(this, "硅基流动新版 API Key 为 pk 开头。注册后在控制台复制 Key，填到下方「API Key」即可；API 地址默认已填 https://api.siliconflow.cn/v1。当然也可以换用其他服务商或模型。", 12, Ui.MUTED, false);
+        promoDesc.setLineSpacing(Ui.dp(this, 4), 1f);
+        promoDesc.setPadding(0, Ui.dp(this, 7), 0, 0);
+        aiCard.addView(promoDesc);
+
+        TextView link = Ui.text(this, "邀请链接：" + AiPromo.SILICONFLOW_INVITE, 11.5f, Ui.BLUE, true);
+        link.setLineSpacing(Ui.dp(this, 3), 1f);
+        link.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 9));
+        link.setTextIsSelectable(true);
+        aiCard.addView(link);
+
+        TextView copy = Ui.button(this, "一键复制邀请链接", true);
+        copy.setOnClickListener(v -> AiPromo.copyInvite(this));
+        aiCard.addView(copy);
+
+        View formDivider = Ui.divider(this);
+        LinearLayout.LayoutParams fdlp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 1));
+        fdlp.topMargin = Ui.dp(this, 16);
+        fdlp.bottomMargin = Ui.dp(this, 12);
+        aiCard.addView(formDivider, fdlp);
+
+        aiCard.addView(Ui.titleText(this, "接口配置（OpenAI 兼容）", 14, Ui.TEXT));
+
+        aiCard.addView(sectionLabel("支持的供应商"));
+        aiCard.addView(sectionText("任何提供 OpenAI 兼容接口（/chat/completions）的服务商都可以，例如硅基流动、DeepSeek、阿里云百炼（通义千问）、Kimi、OpenAI 等。"));
+
+        aiCard.addView(sectionLabel("评分模型"));
+        aiCard.addView(sectionText("填写该服务商支持的对话模型名称即可。硅基流动可用默认的 Qwen/Qwen2.5-72B-Instruct，也可换用 Qwen/Qwen3-32B、deepseek-ai/DeepSeek-V3 等；其他服务商填对应模型名（如 deepseek-chat、qwen-plus、moonshot-v1-8k、gpt-4o-mini）。"));
+
+        aiCard.addView(sectionLabel("语音转写模型（可不填）"));
+        aiCard.addView(sectionText("已下载离线语音包时，只填评分模型就够用，录音转写会自动走离线模型。只有想用「云端 AI 转写」时才需要填（服务商需支持 /audio/transcriptions，例如 FunAudioLLM/SenseVoiceSmall）。"));
+
+        baseView = field(aiCard, "API 地址（仅支持 HTTPS）", prefs.getBaseUrl(), false);
         boolean hasKey = prefs.hasAiKey();
-        keyView = field(form, hasKey ? "API Key（已保存，留空则保持不变）" : "API Key（仅保存在本机）", "", true);
-        modelView = field(form, "评分模型", prefs.getModel(), false);
-        asrView = field(form, "语音转写模型", prefs.getAsrModel(), false);
+        keyView = field(aiCard, hasKey ? "API Key（已保存，留空则保持不变）" : "API Key（仅保存在本机）", "", true);
+        modelView = field(aiCard, "评分模型", prefs.getModel(), false);
+        asrView = field(aiCard, "语音转写模型（可不填，离线语音时留空即可）", prefs.getAsrModel(), false);
         keyView.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
         keyView.setSaveEnabled(false);
 
@@ -167,21 +217,21 @@ public class SettingsActivity extends Activity {
         aiSwitch = new Switch(this);
         aiSwitch.setChecked(prefs.isAiEnabled());
         aiRow.addView(aiSwitch);
-        form.addView(aiRow);
+        aiCard.addView(aiRow);
 
-        TextView hint = Ui.text(this, "评分模型应返回 JSON；若服务商接口格式不兼容，应用会自动回退到本地规则评分并在报告中提示。", 11.5f, Ui.MUTED, false);
+        TextView hint = Ui.text(this, "评分模型应返回 JSON；若服务商接口不兼容或网络不可用，应用会自动回退到本地规则评分并在报告中提示。", 11.5f, Ui.MUTED, false);
         hint.setLineSpacing(Ui.dp(this, 4), 1f);
         hint.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 14));
-        form.addView(hint);
+        aiCard.addView(hint);
 
         TextView save = Ui.button(this, "保存设置", true);
         save.setOnClickListener(v -> save());
-        form.addView(save);
+        aiCard.addView(save);
 
         if (hasKey) {
             TextView clear = Ui.button(this, "清除 API Key（恢复纯离线）", false);
             clear.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("清除 API Key")
-                    .setMessage("清除后将不再联网，AI 评分和语音转写不可用，本地刷题和规则评分不受影响。")
+                    .setMessage("清除后将不再联网，AI 评分和云端语音转写不可用，本地刷题、离线语音和规则评分不受影响。")
                     .setPositiveButton("确认清除", (d, w) -> {
                         if (!prefs.saveAi(baseView.getText().toString(), "", modelView.getText().toString(), asrView.getText().toString())) {
                             Toast.makeText(this, "清除失败，请重试", Toast.LENGTH_LONG).show();
@@ -192,9 +242,10 @@ public class SettingsActivity extends Activity {
                         finish();
                     }).setNegativeButton("取消", null).show());
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = Ui.dp(this, 8);
-            form.addView(clear, lp);
+            aiCard.addView(clear, lp);
         }
-        p.addView(form, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 12)));
+        focusAiAnchor = aiCard;
+        p.addView(aiCard, Ui.lpMargins(-1, -2, 0, 0, 0, Ui.dp(this, 12)));
 
         TextView privacy = Ui.button(this, "查看完整隐私政策", false);
         privacy.setOnClickListener(v -> startActivity(new Intent(this, PrivacyActivity.class)));
@@ -212,35 +263,16 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    private LinearLayout buildAiPromoCard() {
-        LinearLayout card = Ui.card(this);
-        LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        head.addView(Ui.iconTile(this, R.drawable.ic_sparkles, Ui.BLUE_SOFT, Ui.BLUE, 36, 11));
-        LinearLayout headText = new LinearLayout(this);
-        headText.setOrientation(LinearLayout.VERTICAL);
-        headText.setPadding(Ui.dp(this, 11), 0, 0, 0);
-        headText.addView(Ui.text(this, "推荐使用：硅基流动（作者同款）", 14.5f, Ui.TEXT, true));
-        headText.addView(Ui.text(this, "OpenAI 兼容接口 · 新用户可领 16 元无门槛代金券", 11.5f, Ui.MUTED, false));
-        head.addView(headText, new LinearLayout.LayoutParams(0, -2, 1));
-        card.addView(head);
+    private TextView sectionLabel(String text) {
+        TextView tv = Ui.text(this, text, 12.5f, Ui.BLUE, true);
+        tv.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
+        return tv;
+    }
 
-        TextView desc = Ui.text(this, "硅基流动已启用新版 API Key，现在为 pk 开头。注册后在控制台复制 Key，填到下方「API Key」里即可；API 地址默认已填好 https://api.siliconflow.cn/v1。", 12, Ui.MUTED, false);
-        desc.setLineSpacing(Ui.dp(this, 4), 1f);
-        desc.setPadding(0, Ui.dp(this, 10), 0, 0);
-        card.addView(desc);
-
-        TextView link = Ui.text(this, "邀请链接：" + AiPromo.SILICONFLOW_INVITE, 11.5f, Ui.BLUE, true);
-        link.setLineSpacing(Ui.dp(this, 3), 1f);
-        link.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 10));
-        link.setTextIsSelectable(true);
-        card.addView(link);
-
-        TextView copy = Ui.button(this, "一键复制邀请链接", true);
-        copy.setOnClickListener(v -> AiPromo.copyInvite(this));
-        card.addView(copy);
-        return card;
+    private TextView sectionText(String text) {
+        TextView tv = Ui.text(this, text, 12, Ui.MUTED, false);
+        tv.setLineSpacing(Ui.dp(this, 4), 1f);
+        return tv;
     }
 
     @Override protected void onResume() {
@@ -400,8 +432,8 @@ public class SettingsActivity extends Activity {
         }
         String model = modelView.getText().toString().trim();
         String asr = asrView.getText().toString().trim();
-        if (model.isEmpty() || asr.isEmpty()) {
-            Toast.makeText(this, "评分模型和转写模型不能为空", Toast.LENGTH_SHORT).show();
+        if (model.isEmpty()) {
+            Toast.makeText(this, "评分模型不能为空", Toast.LENGTH_SHORT).show();
             return;
         }
         if (!prefs.saveAi(base, newKey, model, asr)) {
@@ -409,7 +441,18 @@ public class SettingsActivity extends Activity {
             return;
         }
         prefs.setAiEnabled(aiSwitch.isChecked());
-        Toast.makeText(this, aiSwitch.isChecked() ? "已保存，AI 评分已开启" : "已保存，AI 评分保持关闭（仅本地评分）", Toast.LENGTH_SHORT).show();
+        boolean offlineReady = OfflineAsr.getReadyModel(this) >= 0;
+        String msg;
+        if (aiSwitch.isChecked()) {
+            if (asr.isEmpty()) {
+                msg = offlineReady ? "已保存：AI 评分已开启，语音转写使用离线语音包" : "已保存：AI 评分已开启；未填转写模型，录音转写请先下载离线语音包或手动输入";
+            } else {
+                msg = "已保存，AI 评分已开启";
+            }
+        } else {
+            msg = "已保存，AI 评分保持关闭（仅本地评分）";
+        }
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
         finish();
     }
 }

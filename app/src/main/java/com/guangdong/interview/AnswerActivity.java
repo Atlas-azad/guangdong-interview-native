@@ -418,15 +418,16 @@ public class AnswerActivity extends Activity {
             boolean offlineReady = readyModel >= 0;
             boolean supported = OfflineAsr.isDeviceSupported();
             boolean hasKey = prefs.hasAiKey();
+            boolean hasCloudAsr = hasKey && prefs.hasAsrModel();
             if (offlineReady) {
                 transcribeBtn.setText("本地语音转写（离线·" + OfflineAsr.modelTitle(readyModel) + "）");
                 if (transcribeAltBtn != null) {
-                    if (hasKey) {
+                    if (hasCloudAsr) {
                         transcribeAltBtn.setText("改用云端 AI 转写（使用已配置 Key，需联网）");
                         transcribeAltBtn.setVisibility(View.VISIBLE);
                     } else transcribeAltBtn.setVisibility(View.GONE);
                 }
-            } else if (hasKey) {
+            } else if (hasCloudAsr) {
                 transcribeBtn.setText("AI 语音转写（云端，可选联网）");
                 if (transcribeAltBtn != null) {
                     if (supported) {
@@ -438,7 +439,7 @@ public class AnswerActivity extends Activity {
                 transcribeBtn.setText("离线语音转写（需下载模型）");
                 if (transcribeAltBtn != null) transcribeAltBtn.setVisibility(View.GONE);
             } else {
-                transcribeBtn.setText("语音转写（需配置云端 Key）");
+                transcribeBtn.setText(hasKey ? "语音转写（需填写云端转写模型或手动输入）" : "语音转写（需配置云端 Key）");
                 if (transcribeAltBtn != null) transcribeAltBtn.setVisibility(View.GONE);
             }
         } catch (Throwable t) {
@@ -464,17 +465,20 @@ public class AnswerActivity extends Activity {
         }
         if (OfflineAsr.isReady(this)) {
             askOverwrite(() -> startOfflineTranscribe());
-        } else if (prefs.hasAiKey()) {
+        } else if (prefs.hasAiKey() && prefs.hasAsrModel()) {
             askOverwrite(() -> startCloudTranscribe());
         } else if (OfflineAsr.isDeviceSupported()) {
+            boolean missingAsr = prefs.hasAiKey() && !prefs.hasAsrModel();
             new AlertDialog.Builder(this).setTitle("下载离线语音模型")
-                    .setMessage("离线语音模型尚未下载：标准版约 78MB（速度快），高精度版约 229MB（更准、自动带标点，适合 5 分钟长作答）。\n\n下载一次后，断网也能在本机转写，无需 API Key，录音不会上传；仅通过 Wi-Fi 下载，可随时在设置页删除。")
+                    .setMessage((missingAsr ? "当前只配置了 AI 评分，没有填写云端语音转写模型。\n\n" : "") + "离线语音模型尚未下载：标准版约 78MB（速度快），高精度版约 229MB（更准、自动带标点，适合 5 分钟长作答）。\n\n下载一次后，断网也能在本机转写，无需 API Key，录音不会上传；仅通过 Wi-Fi 下载，可随时在设置页删除。")
                     .setPositiveButton("去设置选择", (d, w) -> {
                         startActivity(new Intent(this, SettingsActivity.class));
                     })
                     .setNegativeButton("先手动输入", null).show();
         } else {
-            Toast.makeText(this, "当前设备暂不支持离线模型，可到设置填写 Key 使用云端转写，或直接手动输入", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, prefs.hasAiKey() && !prefs.hasAsrModel()
+                    ? "未填写云端语音转写模型，可到设置补充，或直接手动输入"
+                    : "当前设备暂不支持离线模型，可到设置填写 Key 使用云端转写，或直接手动输入", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -486,7 +490,7 @@ public class AnswerActivity extends Activity {
             return;
         }
         if (OfflineAsr.isReady(this)) {
-            if (!prefs.hasAiKey()) { refreshButtons(); return; }
+            if (!prefs.hasAiKey() || !prefs.hasAsrModel()) { refreshButtons(); return; }
             askOverwrite(() -> startCloudTranscribe());
         } else {
             startActivity(new Intent(this, SettingsActivity.class));
@@ -544,9 +548,11 @@ public class AnswerActivity extends Activity {
     }
 
     private void startCloudTranscribe() {
-        if (!prefs.hasAiKey()) {
-            Toast.makeText(this, "请先到“我的—离线语音包与 AI 设置”填写自己的 API Key；不联网也可下载离线模型或手动输入", Toast.LENGTH_LONG).show();
-            startActivity(new Intent(this, SettingsActivity.class));
+        if (!prefs.hasAiKey() || !prefs.hasAsrModel()) {
+            Toast.makeText(this, prefs.hasAiKey()
+                    ? "没有填写云端语音转写模型；已下载离线语音包时会自动用离线转写，也可到设置补充转写模型"
+                    : "请先到“我的—离线语音包与 AI 设置”填写自己的 API Key；不联网也可下载离线模型或手动输入", Toast.LENGTH_LONG).show();
+            if (!prefs.hasAiKey()) startActivity(new Intent(this, SettingsActivity.class));
             return;
         }
         transcribing = true;

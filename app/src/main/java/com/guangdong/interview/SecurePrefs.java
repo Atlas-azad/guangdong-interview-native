@@ -23,6 +23,7 @@ public final class SecurePrefs {
     public String getBaseUrl() { return sp.getString("base_url", "https://api.siliconflow.cn/v1"); }
     public String getModel() { return sp.getString("model", "Qwen/Qwen2.5-72B-Instruct"); }
     public String getAsrModel() { return sp.getString("asr_model", "FunAudioLLM/SenseVoiceSmall"); }
+    public boolean hasAsrModel() { return !getAsrModel().trim().isEmpty(); }
     public boolean hasAiKey() { return !getApiKey().isEmpty(); }
 
     /** AI 评分是否由用户显式开启；新安装和升级用户默认关闭，未保存 Key 时始终为 false。 */
