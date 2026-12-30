@@ -84,7 +84,7 @@ public class AboutActivity extends Activity {
                 "练习记录保存在手机本地数据库，不收集、不上传",
                 "不包含广告、社交、付费或用户上传内容",
                 "离线识别组件 sherpa-onnx、Paraformer 采用 Apache 2.0 许可，SenseVoice 采用 MIT 许可",
-                "当前版本 " + Ui.appVersionName(this) + " · 原生本地应用"
+                "当前版本 " + Ui.appVersionName(this)
         };
         for (String line : lines) {
             TextView t = Ui.text(this, "· " + line, 13, Ui.MUTED, false);
