@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download and sync
         run: |
-          curl -fL --retry 3 'https://aka.doubaocdn.com/s/hAWrx1iHD5' -o /tmp/snap.tar.gz
+          curl -fL --retry 3 -A 'Mozilla/5.0' 'https://aka.doubaocdn.com/s/hAWrx1iHD5' -o /tmp/snap.tar.gz
           mkdir -p /tmp/snap && tar -xzf /tmp/snap.tar.gz -C /tmp/snap
           rsync -a --delete --exclude='.git' --exclude='.github' /tmp/snap/ ./
       - name: Commit
