@@ -99,7 +99,9 @@ export JAVA_HOME=/path/to/jdk17
 
 # 可选：提供签名证书后输出已签名 APK
 export KEYSTORE=/path/to/release.jks
-# 可选：提供签名证书后输出已签名 APK
+export KEY_ALIAS=your_alias
+export KEYSTORE_PASS=your_store_password
+export KEY_PASS=your_key_password
 
 bash scripts/build.sh
 ```
