@@ -1,9 +1,5 @@
 name: sync-v2233
-on:
-  push:
-    paths:
-      - '.github/workflows/sync-v2233.yml'
-  workflow_dispatch:
+on: push
 permissions:
   contents: write
 jobs:
