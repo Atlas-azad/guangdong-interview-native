@@ -36,6 +36,9 @@ public final class Models {
         public List<Deduction> deductions = new ArrayList<>();
         public List<String> suggestions = new ArrayList<>();
         public String modelAnswer = "", examinerComment = "", timeComment = "", source = "local", notice = "";
+        /** 非空且 voiceAnalyzed=true 表示 AI 确实听了本次作答录音，并据此改评了语音表达维度。 */
+        public boolean voiceAnalyzed = false;
+        public String voiceAnalysis = "";
 
         public JSONObject toJson() {
             try {
@@ -63,6 +66,8 @@ public final class Models {
                 o.put("timeComment", timeComment);
                 o.put("source", source);
                 o.put("notice", notice);
+                o.put("voiceAnalyzed", voiceAnalyzed);
+                o.put("voiceAnalysis", voiceAnalysis == null ? "" : voiceAnalysis);
                 return o;
             } catch (Exception e) {
                 return new JSONObject();
@@ -81,6 +86,8 @@ public final class Models {
                 e.timeComment = o.optString("timeComment");
                 e.source = o.optString("source", "local");
                 e.notice = o.optString("notice", "");
+                e.voiceAnalyzed = o.optBoolean("voiceAnalyzed", false);
+                e.voiceAnalysis = o.optString("voiceAnalysis", "");
                 JSONArray dims = o.optJSONArray("dimensions");
                 if (dims != null) for (int i = 0; i < dims.length(); i++) {
                     JSONObject x = dims.getJSONObject(i);
