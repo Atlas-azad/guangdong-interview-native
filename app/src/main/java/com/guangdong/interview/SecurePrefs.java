@@ -24,6 +24,9 @@ public final class SecurePrefs {
     public String getModel() { return sp.getString("model", "Qwen/Qwen2.5-72B-Instruct"); }
     public String getAsrModel() { return sp.getString("asr_model", "FunAudioLLM/SenseVoiceSmall"); }
     public boolean hasAsrModel() { return !getAsrModel().trim().isEmpty(); }
+    /** 可选的 AI 语音表现分析模型；留空表示不做录音语音分析。 */
+    public String getVoiceModel() { return sp.getString("voice_model", ""); }
+    public boolean hasVoiceModel() { return !getVoiceModel().trim().isEmpty(); }
     public boolean hasAiKey() { return !getApiKey().isEmpty(); }
 
     /** AI 评分是否由用户显式开启；新安装和升级用户默认关闭，未保存 Key 时始终为 false。 */
@@ -38,6 +41,10 @@ public final class SecurePrefs {
 
     /** 保存配置；系统 Keystore 加密失败时返回 false，不写入空密文。 */
     public boolean saveAi(String baseUrl, String apiKey, String model, String asrModel) {
+        return saveAi(baseUrl, apiKey, model, asrModel, getVoiceModel());
+    }
+
+    public boolean saveAi(String baseUrl, String apiKey, String model, String asrModel, String voiceModel) {
         String key = apiKey == null ? "" : apiKey.trim();
         String cipher = "";
         if (!key.isEmpty()) {
@@ -48,6 +55,7 @@ public final class SecurePrefs {
         e.putString("base_url", baseUrl == null ? "" : baseUrl.trim());
         e.putString("model", model == null ? "" : model.trim());
         e.putString("asr_model", asrModel == null ? "" : asrModel.trim());
+        e.putString("voice_model", voiceModel == null ? "" : voiceModel.trim());
         e.putString("api_key_cipher", cipher);
         if (key.isEmpty()) e.putBoolean("ai_enabled", false);
         e.apply();
