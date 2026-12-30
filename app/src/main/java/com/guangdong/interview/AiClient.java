@@ -1,5 +1,7 @@
 package com.guangdong.interview;
 
+import android.util.Base64;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -11,6 +13,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -69,6 +72,45 @@ public final class AiClient {
         } catch (IOException e) { throw e; } catch (Exception e) { throw new IOException("模型响应无法解析"); }
     }
 
+    /**
+     * 把本题录音以 base64 data URL 发给支持音频输入的多模态模型（如硅基流动 Qwen3-Omni）。
+     * 采用流式写出 base64，避免 5 分钟录音在内存里生成超大字符串。
+     */
+    public static String chatAudio(String baseUrl, String apiKey, String model, String system, String userText,
+                                   File audio, int maxTokens) throws IOException {
+        if (audio == null || !audio.exists() || audio.length() <= 44) throw new IOException("没有可用的作答录音");
+        String endpoint = normalizeBase(baseUrl) + "/chat/completions";
+        HttpURLConnection conn = open(endpoint, apiKey, "application/json; charset=utf-8");
+        conn.setRequestMethod("POST");
+        conn.setDoOutput(true);
+        conn.setReadTimeout(150000);
+        String prefix = "{\"model\":" + JSONObject.quote(model)
+                + ",\"messages\":[{\"role\":\"system\",\"content\":" + JSONObject.quote(system)
+                + "},{\"role\":\"user\",\"content\":[{\"type\":\"audio_url\",\"audio_url\":{\"url\":\"data:audio/wav;base64,";
+        String suffix = "\"}},{\"type\":\"text\",\"text\":" + JSONObject.quote(userText)
+                + "}]}],\"temperature\":0.2,\"max_tokens\":" + maxTokens + ",\"stream\":false}";
+        try (OutputStream out = conn.getOutputStream()) {
+            out.write(prefix.getBytes(StandardCharsets.UTF_8));
+            byte[] buf = new byte[12288]; // 3 的倍数，分块 base64 不产生中间填充
+            try (FileInputStream in = new FileInputStream(audio)) {
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    byte[] enc = Base64.encodeToString(buf, 0, n, Base64.NO_WRAP).getBytes(StandardCharsets.US_ASCII);
+                    out.write(enc);
+                }
+            }
+            out.write(suffix.getBytes(StandardCharsets.UTF_8));
+            out.flush();
+        }
+        String response = readResponse(conn);
+        try {
+            JSONObject root = new JSONObject(response);
+            JSONArray choices = root.optJSONArray("choices");
+            if (choices == null || choices.length() == 0) throw new IOException("模型未返回内容");
+            return choices.getJSONObject(0).optJSONObject("message").optString("content", "");
+        } catch (IOException e) { throw e; } catch (Exception e) { throw new IOException("模型响应无法解析"); }
+    }
+
     public static String transcribe(File file, String baseUrl, String apiKey, String asrModel) throws IOException {
         String endpoint = normalizeBase(baseUrl) + "/audio/transcriptions";
         String boundary = "----InterviewLocal" + System.currentTimeMillis();
@@ -105,6 +147,17 @@ public final class AiClient {
 
     private static final int MAX_RESPONSE_CHARS = 1024 * 1024; // 1MB 上限，防止异常响应耗尽内存
 
+    private static String streamText(InputStream is) throws IOException {
+        BufferedReader r = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
+        StringBuilder sb = new StringBuilder();
+        char[] buf = new char[4096]; int n;
+        while ((n = r.read(buf)) > 0) {
+            if (sb.length() + n > MAX_RESPONSE_CHARS) throw new IOException("服务响应内容过大");
+            sb.append(buf, 0, n);
+        }
+        return sb.toString();
+    }
+
     private static String readResponse(HttpURLConnection conn) throws IOException {
         int code;
         try { code = conn.getResponseCode(); }
@@ -123,16 +176,5 @@ public final class AiClient {
             if (is != null) { try { is.close(); } catch (Exception ignored) {} }
             conn.disconnect();
         }
-    }
-
-    private static String streamText(InputStream is) throws IOException {
-        BufferedReader r = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
-        StringBuilder sb = new StringBuilder();
-        char[] buf = new char[4096]; int n;
-        while ((n = r.read(buf)) > 0) {
-            if (sb.length() + n > MAX_RESPONSE_CHARS) throw new IOException("服务响应内容过大");
-            sb.append(buf, 0, n);
-        }
-        return sb.toString();
     }
 }
