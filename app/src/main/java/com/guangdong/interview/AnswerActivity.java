@@ -743,7 +743,7 @@ public class AnswerActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         resumed = false;
-        CrashLog.stage(this, "答题页：onPause");
+        CrashLog.clearStage(this);
     }
 
     @Override protected void onStop() {
