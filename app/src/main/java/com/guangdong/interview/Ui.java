@@ -50,6 +50,16 @@ public final class Ui {
     public static final int SEAL_SOFT = Color.parseColor("#FDECEA");
     public static final int WHITE = Color.WHITE;
 
+    /** 从安装包读取真实版本名，避免页面里手写版本号过期。 */
+    public static String appVersionName(Context c) {
+        try {
+            String v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+            return v == null ? "" : v;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     public static int dp(Context c, int v) {
         return Math.round(v * c.getResources().getDisplayMetrics().density);
     }
